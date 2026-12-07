@@ -6,6 +6,8 @@ This guide covers everything from the reviewed Milestone 1 to submission. **The 
 
 Read [`MILESTONE1_REVIEW.md`](MILESTONE1_REVIEW.md) first. This guide refers to its findings by number (B1, C2, …) and to its sections ("review §6"). The interview is in [`interview_transcript.md`](interview_transcript.md); its answers are cited as **Q1–Q20**.
 
+**What the system must do** is specified in [`SRS.md`](SRS.md): requirements FR-01 to FR-40 and NFR-01 to NFR-08, each with an owner, a test and a done box. Use it to track progress. This guide explains *how* to build each one.
+
 ---
 
 ## 0. Suggested order

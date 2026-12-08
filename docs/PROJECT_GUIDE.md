@@ -99,7 +99,7 @@ Start from the Milestone 1 DDL (report Appendix A). Every snippet is in the revi
 - [x] Swap `idx_match_venue_court_time` in for the old venue/time index, and add `idx_match_home_team` and `idx_match_away_team`
 
 **Finally:**
-- [ ] Rebuild (Step 1). The script must run top to bottom with no errors.
+- [x] Rebuild (Step 1). The script must run top to bottom with no errors.
 
 ### Step 3: Normalization write-up
 

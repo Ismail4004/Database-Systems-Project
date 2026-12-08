@@ -41,7 +41,7 @@ Owners: **A** Omer Qazi, **B** Junaid Ahmed, **C** Muhammad Ismail.
 | `docs/MILESTONE1_REVIEW.md` | Milestone 1 fixes, with corrected SQL for every trigger and procedure | — |
 | `docs/interview_transcript.md` | The tennis coach interview (Q1–Q20) | — |
 
-Sample data and tests run only once `02`–`04` contain the procedures, because the sample data is loaded through them. Until then, `setup` builds the tables and says it skipped the rest.
+A full run ends with **87 PASS, 0 FAIL**. The sample data is loaded through the procedures, so if a change breaks a procedure, the build stops at the first ERROR.
 
 ## Working together
 

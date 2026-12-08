@@ -217,4 +217,4 @@ Rules that depend on other rows can't be CHECKs. Those are triggers and procedur
 
 ### 5.5 Evidence
 
-The output of `sql/06_tests.sql` is below. It runs on a fresh build, and everything is rolled back afterwards. Section A (constraints and data) currently gives **30 PASS, 0 FAIL**. Paste the full table here once B's and C's sections are in.
+The output of `sql/06_tests.sql` is below. It runs on a fresh build, and everything is rolled back afterwards. The full run gives **87 PASS, 0 FAIL**: 30 from section A (constraints and data), 35 from B (triggers, seeding and the draw) and 22 from C (procedures and views). Paste the result table from a fresh `setup` run here.

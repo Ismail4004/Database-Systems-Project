@@ -200,7 +200,7 @@ Each row shows: ID, requirement, priority (Pri), source, the object that enforce
 | FR-23 | require an entry to rest at least as long as its previous match before a match in another tournament | Should | Q14 | `trg_validate_match` | S7 | T9 | B | ☐ |
 | FR-24 | in a round robin, let each pair of entries meet only once | Must | Q9 | `trg_validate_match` | S7 | T11 | B | ☐ |
 | FR-25 | in a knockout, never schedule an entry that has lost, and let each entry play at most once per round | Must | Q8 | `trg_validate_match` | S7 | T12 | B | ☐ |
-| FR-26 | always create a new match as **scheduled**, with no score | Must | B3 | `trg_validate_match` | — | T19 | B | ☐ |
+| FR-26 | always create a new match as **scheduled**, with no score | Must | B3 | `trg_validate_match` | — | T19 | B | ✅ |
 | FR-27 | let the admin reschedule or cancel a scheduled match, re-checking every scheduling rule on a reschedule | Must | M1 | `trg_validate_match` | S7 | T7 | B | ☐ |
 | FR-28 | show which courts at a venue are free at a given time | Could | Q4 | S7 query | S7 | — | B | ☐ |
 
@@ -536,3 +536,4 @@ The system is ready to submit when all of these hold:
 |---|---|---|---|
 | 1.0 | 2026-12-07 | Baseline: M1 scope, plus the review fixes and the tennis requirements from the coach interview | Team |
 | 1.1 | 2026-12-08 | `sql/` split into one file per owner with a one-command `setup`; schema, sample data and A's tests done (FR-03, FR-06, FR-11, FR-13, NFR-06); OI-3 closed; T24–T25 added | A |
+| 1.2 | 2026-12-08 | B's database objects done: 5 triggers, `sp_seed_entries`, `sp_make_knockout_draw`; tests T1, T6–T14, T17–T20 pass. FR-26 done; the database side of FR-10, FR-18–FR-25, FR-27, FR-31, FR-32 and FR-34 passes, and they are ticked once their screens work | B |

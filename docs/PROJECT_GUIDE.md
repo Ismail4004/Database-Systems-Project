@@ -66,7 +66,7 @@ PostgreSQL 18 and pgAdmin 4 are installed at `C:\Program Files\PostgreSQL\18`. *
 
 It drops and recreates `tournament_db`, then runs `01`–`04`, the sample data and the tests (see `sql/build.sql`). `ON_ERROR_STOP` makes it stop at the first error instead of carrying on with half a schema. Until `02`–`04` contain the procedures, it builds the tables and skips the sample data and tests.
 
-### Step 2: Apply the review fixes (A: `01_schema.sql` ✅ done; B: `02_triggers_and_draw.sql`; C: `03_procedures.sql`, `04_views.sql`)
+### Step 2: Apply the review fixes (A: `01_schema.sql` ✅; B: `02_triggers_and_draw.sql` ✅; C: `03_procedures.sql`, `04_views.sql`)
 
 Start from the Milestone 1 DDL (report Appendix A). Every snippet is in the review.
 
@@ -82,16 +82,16 @@ Start from the Milestone 1 DDL (report Appendix A). Every snippet is in the revi
 - [x] Extra constraints added: `points_win >= points_draw >= points_loss`; a match that isn't completed has no score.
 
 **Triggers:**
-- [ ] `fn_check_roster_limit` and `trg_roster_limit` (review §5.6)
-- [ ] `fn_validate_match` and `trg_validate_match`: the final version in review §5.3, which includes the court, date, rest-period, round-robin and knockout rules
-- [ ] `fn_lock_completed_match` and its trigger: `BEFORE UPDATE OR DELETE`, with `RETURN OLD` (review §5.1)
-- [ ] `trg_update_standings` becomes an AFTER trigger (review §5.2)
-- [ ] `fn_validate_match_stat` gets the completed-match check (review §5.8)
+- [x] `fn_check_roster_limit` and `trg_roster_limit` (review §5.6)
+- [x] `fn_validate_match` and `trg_validate_match`: the final version in review §5.3, which includes the court, date, rest-period, round-robin and knockout rules
+- [x] `fn_lock_completed_match` and its trigger: `BEFORE UPDATE OR DELETE`, with `RETURN OLD` (review §5.1)
+- [x] `trg_update_standings` becomes an AFTER trigger (review §5.2)
+- [x] `fn_validate_match_stat` gets the completed-match check (review §5.8)
 
 **Procedures:**
 - [ ] `sp_schedule_match`: adds `p_court_no` and `p_round_no`, and no longer changes status (review §5.4)
 - [ ] `sp_record_result`: adds `p_umpire`, needs a winner where required, and flips the tournament to ongoing (review §5.5)
-- [ ] New: `sp_complete_tournament` (review §5.7), `sp_withdraw_team` (review §5.10), `sp_seed_entries` and `sp_make_knockout_draw` (review §6.3)
+- [ ] New: `sp_complete_tournament` (review §5.7), `sp_withdraw_team` (review §5.10) (C); `sp_seed_entries` and `sp_make_knockout_draw` (review §6.3) ✅ done (B)
 - [x] Add every new procedure to the `DROP PROCEDURE` line at the top (in `01_schema.sql`)
 
 **Views and indexes:**
@@ -193,26 +193,26 @@ Tests to include (owner in brackets):
 
 | # | Rule | Rejected case | Accepted case |
 |---|---|---|---|
-| T1 | Roster limit [B] | 3rd player in a doubles pair (Q12); 7th player in a tennis squad | 6th player in the squad |
+| T1 | Roster limit [B] ✅ | 3rd player in a doubles pair (Q12); 7th player in a tennis squad | 6th player in the squad |
 | T2 | Unique jersey [A] ✅ | Duplicate jersey in the same football team | Two tennis players with no jersey number |
 | T3 | Same-sport entry [C] | Doubles pair into a singles tournament | Singles entry into a singles tournament |
 | T4 | Registration window [C] | Register into an ongoing tournament | Register into an upcoming one **after a fixture is scheduled** (proves B1) |
 | T5 | Withdraw [C] | Withdraw an entry that has fixtures | Withdraw an entry without any |
-| T6 | Registered entries only [B] | Fixture with an unregistered entry | Both entries registered |
-| T7 | Court clash [B] | Same venue, same court, overlapping time | Same time on **another court** |
-| T8 | One match a day (Q14) [B] | Same entry twice on one day in a tournament | The next day |
-| T9 | Rest period (Q14) [B] | Same entry in another tournament, starting before match end + match length | After the rest period |
-| T10 | Tournament dates [B] | Fixture after `end_date` | Inside the dates |
-| T11 | Round robin (Q9) [B] | The same pair scheduled twice | A new pairing |
-| T12 | Knockout (Q8) [B] | A losing entry scheduled again; an entry twice in one round | The winners in round 2 |
-| T13 | Seeding (Q11) [B] | n/a | `CALL sp_seed_entries(…)`, then show the seeds follow the rankings |
-| T14 | Draw (Q9, Q11) [B] | A draw with 6 entries; a second draw for the same tournament | 8 entries give 1v8, 2v7, 3v6, 4v5 on courts 1–4 |
+| T6 | Registered entries only [B] ✅ | Fixture with an unregistered entry | Both entries registered |
+| T7 | Court clash [B] ✅ | Same venue, same court, overlapping time | Same time on **another court** |
+| T8 | One match a day (Q14) [B] ✅ | Same entry twice on one day in a tournament | The next day |
+| T9 | Rest period (Q14) [B] ✅ | Same entry in another tournament, starting before match end + match length | After the rest period |
+| T10 | Tournament dates [B] ✅ | Fixture after `end_date` | Inside the dates |
+| T11 | Round robin (Q9) [B] ✅ | The same pair scheduled twice | A new pairing |
+| T12 | Knockout (Q8) [B] ✅ | A losing entry scheduled again; an entry twice in one round | The winners in round 2 |
+| T13 | Seeding (Q11) [B] ✅ | n/a | `CALL sp_seed_entries(…)`, then show the seeds follow the rankings |
+| T14 | Draw (Q9, Q11) [B] ✅ | A draw with 6 entries; a second draw for the same tournament | 8 entries give 1v8, 2v7, 3v6, 4v5 on courts 1–4 |
 | T15 | No draws [C] | Tennis or basketball ending level; any knockout ending level | A football round-robin draw |
 | T16 | Umpire required (Q15) [C] | A result with no umpire | A result with an umpire |
-| T17 | Standings [B] | n/a | Record a result, then check `v_points_table` by hand |
-| T18 | Completed is final (Q16) [B] | UPDATE or DELETE a completed match | DELETE a *scheduled* match (proves `RETURN OLD`, B2) |
-| T19 | Insert as completed [B] | INSERT a match with status `completed` | n/a |
-| T20 | Stats [B] | Stat for a player not in the match, a stat on a scheduled match, an unknown `stat_type` | A valid stat on a completed match |
+| T17 | Standings [B] ✅ | n/a | Record a result, then check `v_points_table` by hand |
+| T18 | Completed is final (Q16) [B] ✅ | UPDATE or DELETE a completed match | DELETE a *scheduled* match (proves `RETURN OLD`, B2) |
+| T19 | Insert as completed [B] ✅ | INSERT a match with status `completed` | n/a |
+| T20 | Stats [B] ✅ | Stat for a player not in the match, a stat on a scheduled match, an unknown `stat_type` | A valid stat on a completed match |
 | T21 | Budget (Q4) [A] ✅ | `prize_money` above `sponsorship_budget` | Prize money within the budget |
 | T22 | Complete a tournament [C] | Complete while fixtures are still scheduled | Complete after the last result |
 | T23 | FK RESTRICT [A] ✅ | Delete a venue that has matches; delete a player who has stats | Delete an unused venue |

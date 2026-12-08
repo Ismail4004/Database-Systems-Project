@@ -202,6 +202,176 @@ INSERT INTO test_result (test, passed, detail) VALUES ('T25e no entry is over it
 --   scheduled), doubles round robin 5, venue 5 = 4 courts, venue 6 = 3 courts.
 -- =====================================================================
 
+-- T1 Roster limit (Q12): an entry never exceeds its discipline's size
+CALL pg_temp.expect_error('T1a a 3rd player in a doubles pair',
+    $q$ INSERT INTO player (team_id, name, dob, position) VALUES (19, 'Test Player', '2001-01-01', 'Doubles') $q$, 'P0001');
+CALL pg_temp.expect_ok('T1b a 6th player in a tennis squad (FAST has 5 of 6)',
+    $q$ INSERT INTO player (team_id, name, dob, position) VALUES (25, 'Test Player', '2003-01-01', 'Singles') $q$);
+CALL pg_temp.expect_error('T1c a 6th and a 7th player at once: the 7th is rejected',
+    $q$ INSERT INTO player (team_id, name, dob, position)
+        VALUES (25, 'Test Player A', '2003-01-01', 'Singles'), (25, 'Test Player B', '2003-01-01', 'Singles') $q$, 'P0001');
+CALL pg_temp.expect_error('T1d moving a player into a full pair',
+    $q$ UPDATE player SET team_id = 19 WHERE name = 'Musa Lodhi' $q$, 'P0001');
+
+-- T6, T7, T10, T8, T12: scheduling rules, on the upcoming women's knockout (tournament 7, City Clay Courts = 3 courts)
+CALL sp_schedule_match(7, 6, 26, 27, (CURRENT_DATE + 4) + TIME '10:00', 1, 1);    -- setup: court 1 at 10:00
+CALL pg_temp.expect_error('T6a fixture with an entry not registered in the tournament',
+    $q$ CALL sp_schedule_match(7, 6, 28, 11, (CURRENT_DATE + 4) + TIME '10:00', 2, 1) $q$, 'P0001');
+CALL pg_temp.expect_error('T7a same venue, same court, overlapping time',
+    $q$ CALL sp_schedule_match(7, 6, 28, 29, (CURRENT_DATE + 4) + TIME '11:00', 1, 1) $q$, 'P0001');
+CALL pg_temp.expect_ok('T7b same time on another court',
+    $q$ CALL sp_schedule_match(7, 6, 28, 29, (CURRENT_DATE + 4) + TIME '10:00', 2, 1) $q$);
+CALL pg_temp.expect_ok('T7c same court once the first match is over (90 min)',
+    $q$ CALL sp_schedule_match(7, 6, 28, 29, (CURRENT_DATE + 4) + TIME '11:30', 1, 1) $q$);
+CALL pg_temp.expect_error('T7d a court the venue does not have',
+    $q$ CALL sp_schedule_match(7, 6, 28, 29, (CURRENT_DATE + 4) + TIME '10:00', 4, 1) $q$, 'P0001');
+CALL pg_temp.expect_error('T10a fixture after the tournament end date',
+    $q$ CALL sp_schedule_match(7, 6, 28, 29, (CURRENT_DATE + 20) + TIME '10:00', 1, 1) $q$, 'P0001');
+CALL pg_temp.expect_error('T8a same entry twice on one day (Q14)',
+    $q$ CALL sp_schedule_match(7, 6, 26, 28, (CURRENT_DATE + 4) + TIME '17:00', 2, 2) $q$, 'P0001');
+CALL pg_temp.expect_ok('T8b same entry the next day',
+    $q$ CALL sp_schedule_match(7, 6, 26, 28, (CURRENT_DATE + 5) + TIME '10:00', 2, 2) $q$);
+CALL pg_temp.expect_error('T12a an entry twice in the same knockout round',
+    $q$ CALL sp_schedule_match(7, 6, 26, 28, (CURRENT_DATE + 5) + TIME '10:00', 2, 1) $q$, 'P0001');
+DELETE FROM match WHERE tournament_id = 7;                                          -- undo the setup
+
+-- T12 Knockout (Q8): losers are out, winners go on
+CALL pg_temp.expect_error('T12b a beaten entry scheduled again (Faraz lost QF1)',
+    $q$ CALL sp_schedule_match(4, 5, 17, 13, (CURRENT_DATE + 3) + TIME '10:00', 2, 4) $q$, 'P0001');
+CALL pg_temp.expect_ok('T12c the two semi-final winners: the final is rescheduled',
+    $q$ UPDATE match SET match_datetime = (CURRENT_DATE + 3) + TIME '10:00', court_no = 2 WHERE match_id = 19 $q$);
+
+-- T11 Round robin (Q9): each pair meets once
+CALL pg_temp.expect_error('T11a a pair that already has a fixture, home and away swapped',
+    $q$ CALL sp_schedule_match(1, 2, 4, 1, (CURRENT_DATE + 8) + TIME '18:00') $q$, 'P0001');
+
+-- T9 Rest period (Q14) across tournaments, and T11b a new round-robin pairing.
+-- Usman Khalid (entry 14) plays the men's final at CURRENT_DATE + 2, 16:00, for 90 minutes,
+-- so in another event he can't start again before 19:00.
+DO $$
+DECLARE
+    v_tid INT;
+BEGIN
+    INSERT INTO tournament (sport_id, name, start_date, end_date)
+    VALUES (4, 'Test Singles Round Robin', CURRENT_DATE + 1, CURRENT_DATE + 3)
+    RETURNING tournament_id INTO v_tid;
+    CALL sp_register_team(v_tid, 14);
+    CALL sp_register_team(v_tid, 11);
+    CALL sp_register_team(v_tid, 12);
+    CALL pg_temp.expect_error('T9a another event before the rest period is over',
+        format($q$ CALL sp_schedule_match(%s, 6, 14, 11, (CURRENT_DATE + 2) + TIME '17:30') $q$, v_tid), 'P0001');
+    CALL pg_temp.expect_ok('T9b another event after the rest period',
+        format($q$ CALL sp_schedule_match(%s, 6, 14, 11, (CURRENT_DATE + 2) + TIME '19:00') $q$, v_tid));
+    CALL pg_temp.expect_ok('T11b a new round-robin pairing',
+        format($q$ CALL sp_schedule_match(%s, 6, 11, 12, (CURRENT_DATE + 1) + TIME '10:00', 2) $q$, v_tid));   -- court 2: court 1 has the doubles
+    DELETE FROM tournament WHERE tournament_id = v_tid;
+END $$;
+
+-- T13 Seeding (Q11) and T14 the draw (Q9, Q11), on the women's singles
+CALL pg_temp.expect_error('T13a seeding a tournament that has started',
+    $q$ CALL sp_seed_entries(4) $q$, 'P0001');
+CALL pg_temp.expect_error('T14a a draw for a round-robin tournament',
+    $q$ CALL sp_make_knockout_draw(5, 6, (CURRENT_DATE + 4) + TIME '10:00') $q$, 'P0001');
+DO $$
+DECLARE
+    v_tid INT;
+BEGIN
+    INSERT INTO tournament (sport_id, name, start_date, end_date, format)
+    VALUES (4, 'Test Knockout', CURRENT_DATE + 3, CURRENT_DATE + 8, 'knockout')
+    RETURNING tournament_id INTO v_tid;
+    CALL sp_register_team(v_tid, 26);
+    CALL sp_register_team(v_tid, 27);
+    CALL sp_register_team(v_tid, 28);
+    CALL pg_temp.expect_error('T14b a draw with 3 entries (not 4, 8, 16 ...)',
+        format($q$ CALL sp_make_knockout_draw(%s, 6, (CURRENT_DATE + 4) + TIME '10:00') $q$, v_tid), 'P0001');
+    DELETE FROM tournament WHERE tournament_id = v_tid;
+END $$;
+
+CALL sp_make_knockout_draw(7, 6, (CURRENT_DATE + 4) + TIME '10:00');
+DO $$
+DECLARE
+    v_seeds_ok BOOLEAN;
+    v_draw_ok  BOOLEAN;
+BEGIN
+    -- rankings: Mahnoor 1, Ayesha 3, Sana 7, Zoya unranked
+    SELECT bool_and(seed = CASE team_id WHEN 27 THEN 1 WHEN 26 THEN 2 WHEN 28 THEN 3 WHEN 29 THEN 4 END)
+      INTO v_seeds_ok FROM tournament_team WHERE tournament_id = 7;
+    CALL pg_temp.ok('T13b seeds follow the rankings, unranked last', v_seeds_ok, 'Mahnoor 1, Ayesha 2, Sana 3, Zoya 4');
+
+    -- 1 v 4 on court 1 and 2 v 3 on court 2, both at 10:00
+    SELECT COUNT(*) = 2
+           AND bool_and((home_team_id, away_team_id, court_no) IN ((27, 29, 1), (26, 28, 2)))
+           AND bool_and(match_datetime = (CURRENT_DATE + 4) + TIME '10:00' AND round_no = 1)
+      INTO v_draw_ok FROM match WHERE tournament_id = 7;
+    CALL pg_temp.ok('T14c 4 entries give 1v4 and 2v3, side by side on courts 1-2', v_draw_ok, NULL);
+END $$;
+CALL pg_temp.expect_error('T14d a second draw for the same tournament',
+    $q$ CALL sp_make_knockout_draw(7, 6, (CURRENT_DATE + 5) + TIME '10:00') $q$, 'P0001');
+DELETE FROM match WHERE tournament_id = 7;
+UPDATE tournament_team SET seed = NULL WHERE tournament_id = 7;
+
+-- T17 Standings are updated by the trigger, using each discipline's points
+DO $$
+DECLARE
+    v_ko_ok   BOOLEAN;
+    v_draw_ok BOOLEAN;
+BEGIN
+    BEGIN
+        CALL sp_record_result(19, 2, 1, 'Saima Akhtar');      -- men's final: Usman Khalid d. Ali Haider (2 pts a win)
+        SELECT bool_and(CASE team_id
+                          WHEN 14 THEN (played, won, lost, points) = (3, 3, 0, 6)
+                          WHEN 12 THEN (played, won, lost, points) = (3, 2, 1, 4) END)
+          INTO v_ko_ok FROM tournament_team WHERE tournament_id = 4 AND team_id IN (12, 14);
+        CALL sp_record_result(5, 1, 1, 'Asif Iqbal');         -- football: Strikers 1-1 Defence (1 pt a draw)
+        SELECT bool_and(CASE team_id
+                          WHEN 1 THEN (played, drawn, points) = (3, 1, 4)
+                          WHEN 4 THEN (played, drawn, points) = (3, 2, 2) END)
+          INTO v_draw_ok FROM tournament_team WHERE tournament_id = 1 AND team_id IN (1, 4);
+        RAISE EXCEPTION USING ERRCODE = 'ZZ003';              -- undo the two results
+    EXCEPTION WHEN SQLSTATE 'ZZ003' THEN NULL;
+    END;
+    CALL pg_temp.ok('T17a a win updates played, won, lost and points for both entries', COALESCE(v_ko_ok, FALSE), 'men''s final');
+    CALL pg_temp.ok('T17b a draw gives both entries the draw points', COALESCE(v_draw_ok, FALSE), 'football 1-1');
+END $$;
+
+-- T18 A completed match is final (Q16)
+CALL pg_temp.expect_error('T18a editing a completed match',
+    $q$ UPDATE match SET home_score = 3 WHERE match_id = 1 $q$, 'P0001');
+CALL pg_temp.expect_error('T18b deleting a completed match',
+    $q$ DELETE FROM match WHERE match_id = 1 $q$, 'P0001');
+CALL pg_temp.expect_error('T18c cancelling a completed match',
+    $q$ UPDATE match SET status = 'cancelled' WHERE match_id = 1 $q$, 'P0001');
+DO $$
+DECLARE
+    v_rows INT;
+BEGIN
+    BEGIN
+        DELETE FROM match WHERE match_id = 5;                  -- a scheduled match
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        RAISE EXCEPTION USING ERRCODE = 'ZZ003';
+    EXCEPTION WHEN SQLSTATE 'ZZ003' THEN NULL;
+    END;
+    CALL pg_temp.ok('T18d a scheduled match can still be deleted (RETURN OLD, B2)', v_rows = 1,
+                    v_rows || ' row(s) deleted');
+END $$;
+
+-- T19 A match can't be inserted as already played (B3)
+CALL pg_temp.expect_error('T19 inserting a match as completed, bypassing the standings',
+    $q$ INSERT INTO match (tournament_id, venue_id, home_team_id, away_team_id, match_datetime,
+                           home_score, away_score, umpire_name, status)
+        VALUES (1, 2, 1, 4, (CURRENT_DATE + 9) + TIME '18:00', 3, 0, 'Test', 'completed') $q$, 'P0001');
+
+-- T20 Statistics (B11)
+CALL pg_temp.expect_error('T20a a stat for a player who was not in the match',
+    $q$ INSERT INTO match_stat (match_id, player_id, stat_type, stat_value)
+        VALUES (1, (SELECT player_id FROM player WHERE name = 'Babar Hashmi'), 'goals', 1) $q$, 'P0001');
+CALL pg_temp.expect_error('T20b a stat for a match not yet played',
+    $q$ INSERT INTO match_stat (match_id, player_id, stat_type, stat_value)
+        VALUES (5, (SELECT player_id FROM player WHERE name = 'Usman Tariq'), 'goals', 1) $q$, 'P0001');
+CALL pg_temp.expect_ok('T20c a valid stat on a completed match',
+    $q$ INSERT INTO match_stat (match_id, player_id, stat_type, stat_value)
+        VALUES (1, (SELECT player_id FROM player WHERE name = 'Hasnain Raza'), 'assists', 1) $q$);
+
 
 
 -- =====================================================================

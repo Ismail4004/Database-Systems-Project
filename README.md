@@ -25,6 +25,8 @@ To browse the data, open pgAdmin, refresh **Databases**, then open `tournament_d
 
 ## What's where
 
+Owners: **A** Omer Qazi, **B** Junaid Ahmed, **C** Muhammad Ismail.
+
 | Path | Contents | Owner |
 |---|---|---|
 | `sql/01_schema.sql` | 8 tables, constraints, indexes | A |

@@ -24,11 +24,11 @@ Every member owns part of the **database**, because that's what's graded and the
 
 | Member | Database ownership | Screens (§4) | Other |
 |---|---|---|---|
-| **A** | Tables and constraints, all new columns (review §6.2), sample data, FDs and normalization, ERD fixes | S3 Venues, S4 Entries, S5 Roster | Report §4–5 (data model, schema) |
-| **B** | The 5 triggers, `sp_seed_entries`, `sp_make_knockout_draw`, and their tests | S7 Fixtures and draw, S8 Record result | App skeleton (§5), demo video |
-| **C** | `sp_register_team`, `sp_withdraw_team`, `sp_schedule_match`, `sp_record_result`, `sp_complete_tournament`, the 3 views, and their tests | S1 Role select, S2 Dashboard, S6 Tournaments, S9 Leaderboards | Interview summary, app comparison, business rules, use cases, report assembly |
+| **A** (Omer Qazi) | Tables and constraints, all new columns (review §6.2), sample data, FDs and normalization, ERD fixes | S3 Venues, S4 Entries, S5 Roster | Report §4–5 (data model, schema) |
+| **B** (Junaid Ahmed) | The 5 triggers, `sp_seed_entries`, `sp_make_knockout_draw`, and their tests | S7 Fixtures and draw, S8 Record result | App skeleton (§5), demo video |
+| **C** (Muhammad Ismail) | `sp_register_team`, `sp_withdraw_team`, `sp_schedule_match`, `sp_record_result`, `sp_complete_tournament`, the 3 views, and their tests | S1 Role select, S2 Dashboard, S6 Tournaments, S9 Leaderboards | Interview summary, app comparison, business rules, use cases, report assembly |
 
-Put names against A, B and C yourselves. **Commit from your own GitHub account**, so the history shows who did what.
+**Commit under your own name**, so the history shows who did what.
 
 ## 2. Repo layout
 

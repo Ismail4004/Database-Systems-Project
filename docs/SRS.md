@@ -529,7 +529,7 @@ The system is ready to submit when all of these hold:
 | OI-2 | Proof of interview must be a **video**, and only audio exists. Record a short video follow-up, and ask the instructor whether the audio is acceptable. | C | Open |
 | OI-3 | Keep `tournament_team.played`, or compute it in the view? (Review A4.) | A | **Closed**: kept as a documented derived column with `CHECK (played = won + drawn + lost)` |
 | OI-4 | Implement the optional score-difference tie-breaker? (Review §5.11.) | B | Open |
-| OI-5 | Assign names to owners A, B and C (`PROJECT_GUIDE.md` §1). | All | Open |
+| OI-5 | Assign names to owners A, B and C (`PROJECT_GUIDE.md` §1). | All | **Closed**: A Omer Qazi, B Junaid Ahmed, C Muhammad Ismail |
 
 ## 11. Change log
 | Version | Date | Change | By |

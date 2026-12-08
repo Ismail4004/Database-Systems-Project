@@ -1,0 +1,20 @@
+-- =====================================================================
+-- CS 341 | Multi-Sport Tournament Management System
+-- 02_triggers_and_draw.sql : triggers, seeding and the draw   Owner: B
+--
+-- Goes here (corrected SQL in docs/MILESTONE1_REVIEW.md):
+--   fn_check_roster_limit   + trg_roster_limit            review 5.6
+--   fn_validate_match       + trg_validate_match          review 5.3
+--   fn_lock_completed_match + trg_a_lock_completed_match  review 5.1
+--   fn_update_standings     + trg_update_standings        review 5.2 (function body from Milestone 1)
+--   fn_validate_match_stat  + trg_validate_match_stat     review 5.8 (+ Milestone 1 player check)
+--   sp_seed_entries, sp_make_knockout_draw                review 6.3
+--
+-- Notes
+--  * The tables come from 01_schema.sql; don't redefine them here.
+--  * 01_schema.sql already drops every function and procedure, so plain
+--    CREATE FUNCTION / CREATE PROCEDURE is fine.
+--  * Keep this file ASCII only (no curly quotes or long dashes): Windows
+--    psql may not read other characters.
+--  * Add your tests to section B of 06_tests.sql.
+-- =====================================================================

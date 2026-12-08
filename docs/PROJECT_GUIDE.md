@@ -35,16 +35,23 @@ Put names against A, B and C yourselves. **Commit from your own GitHub account**
 ```
 Database-Systems-Project/
 ├── sql/
-│   ├── sports_management.sql   # schema: tables, constraints, indexes, triggers, procedures, views
-│   ├── sample_data.sql         # simulated data, loaded through the procedures
-│   └── tests.sql               # proves every rule: one pass case + one rejected case each
-├── server/                     # Express + pg (thin)
-├── client/                     # React + Vite (thin)
-├── docs/                       # this guide, the review, the interview transcript
-├── report/                     # diagrams, screenshots, report source
-├── README.md                   # how to run (needed for the code ZIP)
-└── .gitignore                  # node_modules/, .env
+│   ├── 01_schema.sql              # A: tables, constraints, indexes
+│   ├── 02_triggers_and_draw.sql   # B: 5 triggers, sp_seed_entries, sp_make_knockout_draw
+│   ├── 03_procedures.sql          # C: the other 5 procedures
+│   ├── 04_views.sql               # C: the 3 views
+│   ├── 05_sample_data.sql         # A: simulated data, loaded through the procedures
+│   ├── 06_tests.sql               # everyone, one section each: pass + rejected case per rule
+│   └── build.sql                  # runs 01-06 in order on a fresh tournament_db
+├── setup.bat / setup.sh           # one-click rebuild + tests (see README)
+├── server/                        # Express + pg (thin)
+├── client/                        # React + Vite (thin)
+├── docs/                          # this guide, the SRS, the review, the interview transcript
+├── report/                        # diagrams, screenshots, report source
+├── README.md                      # how to run (needed for the code ZIP)
+└── .gitignore                     # node_modules/, .env
 ```
+
+One file per owner means nobody edits the same file at the same time, so there are no merge conflicts. For the submission, the files can be concatenated into one `sports_management.sql` in the order above.
 
 ---
 
@@ -52,31 +59,27 @@ Database-Systems-Project/
 
 ### Step 1: Local database setup
 
-PostgreSQL 18 and pgAdmin 4 are installed at `C:\Program Files\PostgreSQL\18`. Rebuild from scratch every time you change the schema; never patch a live database by hand.
+PostgreSQL 18 and pgAdmin 4 are installed at `C:\Program Files\PostgreSQL\18`. **Rebuild from scratch every time anything in `sql/` changes; never patch a live database by hand.** One command does it all:
 
-```bash
-# Git Bash
-PSQL="/c/Program Files/PostgreSQL/18/bin/psql.exe"
-"$PSQL" -U postgres -c "DROP DATABASE IF EXISTS tournament_db" -c "CREATE DATABASE tournament_db"
-"$PSQL" -U postgres -d tournament_db -v ON_ERROR_STOP=1 -f sql/sports_management.sql -f sql/sample_data.sql
-"$PSQL" -U postgres -d tournament_db -f sql/tests.sql
-```
+- Windows: double-click `setup.bat`
+- Git Bash / macOS / Linux: `./setup.sh`
 
-`ON_ERROR_STOP=1` makes psql stop at the first error instead of carrying on with half a schema. In pgAdmin, the same steps are: right-click Databases → Create, then Query Tool → open the file → Execute.
+It drops and recreates `tournament_db`, then runs `01`–`04`, the sample data and the tests (see `sql/build.sql`). `ON_ERROR_STOP` makes it stop at the first error instead of carrying on with half a schema. Until `02`–`04` contain the procedures, it builds the tables and skips the sample data and tests.
 
-### Step 2: Apply the review fixes to `sql/sports_management.sql`
+### Step 2: Apply the review fixes (A: `01_schema.sql` ✅ done; B: `02_triggers_and_draw.sql`; C: `03_procedures.sql`, `04_views.sql`)
 
 Start from the Milestone 1 DDL (report Appendix A). Every snippet is in the review.
 
 **Tables (review §6.2, plus B11 and B14):**
-- [ ] `sport`: `allows_draw`, `match_duration_minutes`, `score_unit` (now including `'sets'`)
-- [ ] `venue`: `courts`, `surface`
-- [ ] `player`: `ranking`; make `jersey_no` nullable
-- [ ] `tournament`: `format`, `sponsorship_budget`, `prize_money`, `CHECK (prize_money <= sponsorship_budget)`
-- [ ] `tournament_team`: `seed` and `UNIQUE (tournament_id, seed)`; optional `score_for` and `score_against` (review §5.11)
-- [ ] `match`: `court_no`, `round_no`, `umpire_name`; extend the completed-match CHECK to require `umpire_name`
-- [ ] `match_stat`: CHECK list on `stat_type`; `player_id` becomes `ON DELETE RESTRICT`
-- [ ] A4: decide on `played`. Either drop it and compute it in `v_points_table`, or keep it and document it as derived.
+- [x] `sport`: `allows_draw`, `match_duration_minutes`, `score_unit` (now including `'sets'`)
+- [x] `venue`: `courts`, `surface`
+- [x] `player`: `ranking`; make `jersey_no` nullable
+- [x] `tournament`: `format`, `sponsorship_budget`, `prize_money`, `CHECK (prize_money <= sponsorship_budget)`
+- [x] `tournament_team`: `seed` and `UNIQUE (tournament_id, seed)`; `score_for`/`score_against` left out (optional, OI-4; add them only if B does the tie-breaker)
+- [x] `match`: `court_no`, `round_no`, `umpire_name`; extend the completed-match CHECK to require `umpire_name`
+- [x] `match_stat`: CHECK list on `stat_type`; `player_id` becomes `ON DELETE RESTRICT`
+- [x] A4: `played` is **kept** as a documented, trigger-maintained derived column, protected by `CHECK (played = won + drawn + lost)` (SRS OI-3 closed).
+- [x] Extra constraints added: `points_win >= points_draw >= points_loss`; a match that isn't completed has no score.
 
 **Triggers:**
 - [ ] `fn_check_roster_limit` and `trg_roster_limit` (review §5.6)
@@ -89,11 +92,11 @@ Start from the Milestone 1 DDL (report Appendix A). Every snippet is in the revi
 - [ ] `sp_schedule_match`: adds `p_court_no` and `p_round_no`, and no longer changes status (review §5.4)
 - [ ] `sp_record_result`: adds `p_umpire`, needs a winner where required, and flips the tournament to ongoing (review §5.5)
 - [ ] New: `sp_complete_tournament` (review §5.7), `sp_withdraw_team` (review §5.10), `sp_seed_entries` and `sp_make_knockout_draw` (review §6.3)
-- [ ] Add every new procedure to the `DROP PROCEDURE` line at the top
+- [x] Add every new procedure to the `DROP PROCEDURE` line at the top (in `01_schema.sql`)
 
 **Views and indexes:**
 - [ ] `v_upcoming_fixtures` (review §5.9)
-- [ ] Swap `idx_match_venue_court_time` in for the old venue/time index, and add `idx_match_home_team` and `idx_match_away_team`
+- [x] Swap `idx_match_venue_court_time` in for the old venue/time index, and add `idx_match_home_team` and `idx_match_away_team`
 
 **Finally:**
 - [ ] Rebuild (Step 1). The script must run top to bottom with no errors.
@@ -104,7 +107,7 @@ Copy the FD table from review §4 into report §5, along with its 1NF, 2NF and 3
 1. **Intentional redundancy.** `points` (and `played`, if kept) can be derived from `match` and `sport`. They are kept as trigger-maintained summaries for fast reads, and are protected by `CHECK (played = won + drawn + lost)` and by `trg_update_standings`.
 2. **Why set scores are not stored as text.** "6-4 3-6 7-5" in one column would break 1NF (Q15), so the score is the number of sets or rubbers won.
 
-### Step 4: Simulated sample data (`sql/sample_data.sql`)
+### Step 4: Simulated sample data (`sql/05_sample_data.sql`)
 
 The data is invented. What matters is that it's **consistent** and **always looks current**.
 
@@ -121,85 +124,50 @@ The data is invented. What matters is that it's **consistent** and **always look
 6. **Fixed IDs.** IDs are predictable because the database is rebuilt from scratch every time, so keep the insert order fixed and write each ID in a comment. **Subqueries are not allowed inside `CALL` arguments**, so use literal IDs.
 7. **Every result names an umpire** (Q15). Use invented names.
 
-**Shape of the file.** The ID comments assume the Milestone 1 football, cricket and basketball data comes first: teams 1–10, tournaments 1–3, matches 1–7. Adjust them if your order differs.
+**The file: `sql/05_sample_data.sql`** (done, owner A). It follows every rule above. It has been checked against the reference SQL in the review: everything loads through the procedures with no errors, and checks T25a–e pass.
+
+| ID range | What |
+|---|---|
+| sport 1–6 | Football, Cricket, Basketball, Tennis Singles (1 player), Tennis Doubles (2), Tennis Team (6) |
+| venue 1–6 | National Stadium, KMC, IBA Sports Complex (2 courts), Karsaz (2), **IBA Tennis Courts (4, synthetic)**, **City Clay Courts (3, clay)** |
+| team 1–10 | football 1–4, cricket 5–7, basketball 8–10 (6–7 players each) |
+| team 11–18 | men's singles entries (ranked, one unranked) |
+| team 19–21 | doubles pairs, exactly 2 players each (Q12) |
+| team 22–25 | university squads; **25 FAST Karachi has 5 of 6** (demo: add a 6th, then the 7th is rejected) |
+| team 26–29 | women's singles entries |
+
+| Tournament | Format | State on any day you load it | Matches |
+|---|---|---|---|
+| 1 Football league | round robin | ongoing, 4 of 6 played | 1–4 done, 5–6 upcoming |
+| 2 Sindh T20 Cup | round robin | **completed** | 7–9 |
+| 3 Basketball cup | round robin | ongoing | 10 done, 11–12 upcoming |
+| 4 IBA Open Men's Singles | **knockout** | ongoing | QF 13–16 (made by `sp_make_knockout_draw`), SF 17–18 done, **final 19 upcoming** (seed 1 v 2) |
+| 5 Doubles | round robin (3 pairs, Q9) | ongoing | 20–21 done, 22 upcoming |
+| 6 Team championship | round robin, scores in rubbers | ongoing | 23–26 done, 27–28 upcoming |
+| 7 IBA Open Women's Singles | knockout | **upcoming**, 4 entries, no draw | none: run the draw live in the demo |
+
+Live demo commands this data supports:
+- `CALL sp_make_knockout_draw(7, 6, (CURRENT_DATE + 4) + TIME '10:00');` makes the women's semi-finals.
+- `CALL sp_record_result(19, 2, 1, 'Saima Akhtar');` plays the men's final, then `CALL sp_complete_tournament(4);`
+- `INSERT INTO player (team_id, name, dob, position) VALUES (25, 'New Player', '2003-01-01', 'Singles');` works once, then is rejected.
+
+### Step 5: Prove every rule (`sql/06_tests.sql`)
+
+`sql/06_tests.sql` already has the harness and section A's tests. Add yours to your own section with the two helpers. Each helper undoes its statement afterwards, and the whole file is **rolled back** at the end. It finishes with a PASS/FAIL table and the totals: paste those into report §5 as evidence.
 
 ```sql
--- CS 341 | Sample data (simulated). Rebuild the DB, then run this file.
-
-INSERT INTO sport (name, max_roster, points_win, points_draw, points_loss,
-                   allows_draw, match_duration_minutes, score_unit) VALUES
-('Football',       20, 3, 1, 0, TRUE,  120, 'goals'),     -- 1
-('Cricket',        15, 2, 1, 0, TRUE,  210, 'runs'),      -- 2
-('Basketball',     12, 2, 0, 0, FALSE, 120, 'points'),    -- 3
-('Tennis Singles',  1, 2, 0, 0, FALSE,  90, 'sets'),      -- 4  (Q8)
-('Tennis Doubles',  2, 2, 0, 0, FALSE,  90, 'sets'),      -- 5  (Q8, Q12: the pair is the entry)
-('Tennis Team',     6, 2, 0, 0, FALSE, 180, 'rubbers');   -- 6  (Q8, Q2)
-
-INSERT INTO venue (name, city, capacity, courts, surface) VALUES
-('National Stadium',     'Karachi', 34000, 1, 'grass'),       -- 1
-('KMC Football Stadium', 'Karachi', 10000, 1, 'grass'),       -- 2
-('IBA Sports Complex',   'Karachi',  2500, 2, 'hard'),        -- 3
-('Karsaz Indoor Arena',  'Karachi',  1500, 2, 'hard'),        -- 4
-('IBA Tennis Courts',    'Karachi',   300, 4, 'synthetic'),   -- 5  (Q13)
-('City Clay Courts',     'Karachi',   200, 3, 'clay');        -- 6
-
--- ... teams 1-10 + players (6-8 each), tournaments 1-3 and their matches 1-7, re-dated relative to CURRENT_DATE ...
-
--- Singles: each entry is one player; the contact is the player (Q8)
-INSERT INTO team (sport_id, name, city, manager_name, manager_email) VALUES
-(4, 'Hamza Rauf',    'Karachi', 'Hamza Rauf',    'hamza.rauf@mail.pk'),     -- 11
-(4, 'Ali Haider',    'Karachi', 'Ali Haider',    'ali.haider@mail.pk'),     -- 12
-(4, 'Saad Mirza',    'Karachi', 'Saad Mirza',    'saad.mirza@mail.pk'),     -- 13
-(4, 'Usman Khalid',  'Karachi', 'Usman Khalid',  'usman.khalid@mail.pk'),   -- 14
-(4, 'Bilal Ahmed',   'Karachi', 'Bilal Ahmed',   'bilal.ahmed@mail.pk'),    -- 15
-(4, 'Zain Siddiqui', 'Karachi', 'Zain Siddiqui', 'zain.siddiqui@mail.pk'),  -- 16
-(4, 'Faraz Hussain', 'Karachi', 'Faraz Hussain', 'faraz.hussain@mail.pk'),  -- 17
-(4, 'Omer Javed',    'Karachi', 'Omer Javed',    'omer.javed@mail.pk');     -- 18
-
-INSERT INTO player (team_id, name, dob, position, ranking) VALUES       -- no jersey numbers in tennis
-(11, 'Hamza Rauf',    '2001-04-12', 'Singles', 5),
-(12, 'Ali Haider',    '2000-09-30', 'Singles', 2),
-(13, 'Saad Mirza',    '2002-01-18', 'Singles', 11),
-(14, 'Usman Khalid',  '1999-06-05', 'Singles', 1),
-(15, 'Bilal Ahmed',   '2003-02-22', 'Singles', 8),
-(16, 'Zain Siddiqui', '2001-11-09', 'Singles', 3),
-(17, 'Faraz Hussain', '2002-07-14', 'Singles', NULL),   -- unranked, so seeded last
-(18, 'Omer Javed',    '2000-03-27', 'Singles', 14);
-
-INSERT INTO tournament (sport_id, name, start_date, end_date, format, sponsorship_budget, prize_money) VALUES
-(4, 'IBA Open 2026 - Men''s Singles', CURRENT_DATE - 5, CURRENT_DATE + 5, 'knockout', 500000, 150000);  -- 4
-
-CALL sp_register_team(4, 11);  CALL sp_register_team(4, 12);
-CALL sp_register_team(4, 13);  CALL sp_register_team(4, 14);
-CALL sp_register_team(4, 15);  CALL sp_register_team(4, 16);
-CALL sp_register_team(4, 17);  CALL sp_register_team(4, 18);
-
--- Q11: seeds come from rankings: 14 (1), 12 (2), 16 (3), 11 (4), 15 (5), 13 (6), 18 (7), 17 (8)
--- Quarter-finals: 1v8, 2v7, 3v6, 4v5 on courts 1-4 at the same time -> matches 8-11
-CALL sp_make_knockout_draw(4, 5, (CURRENT_DATE - 3) + TIME '10:00');
-
-CALL sp_record_result(8,  2, 0, 'A. Karim');   -- Usman (1) beats Faraz (8); tournament becomes ongoing
-CALL sp_record_result(9,  2, 1, 'S. Naqvi');   -- Ali (2) beats Omer (7)
-CALL sp_record_result(10, 1, 2, 'R. Shah');    -- Saad (6) upsets Zain (3), the away entry
-CALL sp_record_result(11, 2, 1, 'M. Iqbal');   -- Hamza (4) beats Bilal (5)
-
--- Semi-finals (round 2): QF1 winner v QF4 winner, QF2 winner v QF3 winner -> matches 12-13
-CALL sp_schedule_match(4, 5, 14, 11, (CURRENT_DATE + 2) + TIME '10:00', 1, 2);
-CALL sp_schedule_match(4, 5, 12, 13, (CURRENT_DATE + 2) + TIME '10:00', 2, 2);
-
-INSERT INTO match_stat (match_id, player_id, stat_type, stat_value) VALUES
-(8, <Usman's player_id>, 'aces', 9),
-(8, <Usman's player_id>, 'sets_won', 2);
+-- must be REJECTED with exactly this SQLSTATE (P0001 = RAISE EXCEPTION in a trigger or procedure)
+CALL pg_temp.expect_error('T15a knockout final cannot end level',
+     $q$ CALL sp_record_result(19, 1, 1, 'Saima Akhtar') $q$, 'P0001');
+-- must SUCCEED
+CALL pg_temp.expect_ok('T7b same time, another court',
+     $q$ CALL sp_schedule_match(...) $q$);
 ```
 
-The rest of the tennis data follows the same pattern:
-- **Doubles round robin** (Q9: too few entries for a knockout): 3 pairs, entries 19–21, each with exactly 2 players. A 3rd player is rejected (Q12). Play 3 matches on 3 different days, because each entry plays once a day (Q14).
-- **Team championship (round robin):** 4 university squads, entries 22–25. One squad has **5 of its 6** players, so the demo can show the 7th being rejected. Scores are rubbers (2–1, 3–0).
-- **An upcoming tournament:** entries registered, but no draw yet, so the demo can run `sp_make_knockout_draw` live.
+Naming the SQLSTATE matters. A generic `WHEN others` would turn a typo or a missing procedure into a false PASS. Codes: P0001 raised by your code, 23514 CHECK, 23505 UNIQUE, 23001 FK with `ON DELETE RESTRICT`, 23503 other FKs. For a multi-step check (e.g. T17 standings), use a DO block that ends with `CALL pg_temp.ok('T17 ...', <boolean>, 'detail');`.
 
-### Step 5: Prove every rule (`sql/tests.sql`)
+<details><summary>The original idea, for reference</summary>
 
-Each test is wrapped so that a rejection prints `PASS` and the script carries on. The whole file runs inside a transaction that is **rolled back**, so the sample data is left untouched. Paste the output into report §5 as evidence.
 
 ```sql
 BEGIN;
@@ -219,13 +187,14 @@ SELECT team, played, won, drawn, lost, points FROM v_points_table WHERE tourname
 
 ROLLBACK;
 ```
+</details>
 
 Tests to include (owner in brackets):
 
 | # | Rule | Rejected case | Accepted case |
 |---|---|---|---|
 | T1 | Roster limit [B] | 3rd player in a doubles pair (Q12); 7th player in a tennis squad | 6th player in the squad |
-| T2 | Unique jersey [A] | Duplicate jersey in the same football team | Two tennis players with no jersey number |
+| T2 | Unique jersey [A] ✅ | Duplicate jersey in the same football team | Two tennis players with no jersey number |
 | T3 | Same-sport entry [C] | Doubles pair into a singles tournament | Singles entry into a singles tournament |
 | T4 | Registration window [C] | Register into an ongoing tournament | Register into an upcoming one **after a fixture is scheduled** (proves B1) |
 | T5 | Withdraw [C] | Withdraw an entry that has fixtures | Withdraw an entry without any |
@@ -244,9 +213,11 @@ Tests to include (owner in brackets):
 | T18 | Completed is final (Q16) [B] | UPDATE or DELETE a completed match | DELETE a *scheduled* match (proves `RETURN OLD`, B2) |
 | T19 | Insert as completed [B] | INSERT a match with status `completed` | n/a |
 | T20 | Stats [B] | Stat for a player not in the match, a stat on a scheduled match, an unknown `stat_type` | A valid stat on a completed match |
-| T21 | Budget (Q4) [A] | `prize_money` above `sponsorship_budget` | Prize money within the budget |
+| T21 | Budget (Q4) [A] ✅ | `prize_money` above `sponsorship_budget` | Prize money within the budget |
 | T22 | Complete a tournament [C] | Complete while fixtures are still scheduled | Complete after the last result |
-| T23 | FK RESTRICT [A] | Delete a venue that has matches; delete a player who has stats | Delete an unused venue |
+| T23 | FK RESTRICT [A] ✅ | Delete a venue that has matches; delete a player who has stats | Delete an unused venue |
+| T24 | Domain CHECKs [A] ✅ | Unknown surface, score unit, stat type or format; 0 courts; duration > 600; draw worth more than a win; bad or duplicate email; completed without umpire; score on an unplayed match; duplicate seed; played ≠ W+D+L | n/a |
+| T25 | Sample data consistency [A] ✅ | n/a | Stats never exceed the score; past results and future fixtures exist; every state and format present; singles/doubles entries exactly full |
 
 ### Step 6: Diagrams
 
@@ -628,7 +599,7 @@ try {
 | 2 | Business scenario and research | Domain, problem and purpose (Q6–Q7), significance (Q18); **interview summary plus the Interview → design table** (§3 Step 8); **comparison of ≥2 existing apps** (features / strengths / limitations), e.g. TournamentSoftware.com (federation draws for tennis and badminton), Challonge (bracket generator), CricHeroes (cricket scoring) | Transcript + new | C |
 | 3 | Business rules and use cases | Rules table R1–R20 and use cases per role (§3 Step 7) | M1 §7, expanded | C |
 | 4 | Data modeling | Entities and attributes, relationships, cardinality and participation, **ERD (Crow's Foot)** | M1 §2–4 + fixes | A |
-| 5 | Database design and implementation | Relational schema diagram; **FDs and 1NF/2NF/3NF argument**; DDL snippets with PK, FK, UNIQUE and CHECK explained; **every trigger, procedure and view, with its purpose and its interview source**; sample data; `tests.sql` output as evidence | M1 + review | A (tables), B (triggers, draw), C (procedures, views) |
+| 5 | Database design and implementation | Relational schema diagram; **FDs and 1NF/2NF/3NF argument**; DDL snippets with PK, FK, UNIQUE and CHECK explained; **every trigger, procedure and view, with its purpose and its interview source**; sample data; `06_tests.sql` output as evidence | M1 + review | A (tables), B (triggers, draw), C (procedures, views) |
 | 6 | Application design and flow | Framework and connectivity (§5); wireframes (paper or Excalidraw is fine); **flow diagram** of the main journeys (admin: tournament → entries → seed and draw → results → bracket or standings; entry contact: role select → roster → register → view) | New | B, C |
 | 7 | Screen by screen | For S1–S9: purpose and actions, navigation, SQL, CRUD (§4), plus a screenshot | §4 | Each screen's owner |
 | 8 | Team contributions | Who built which tables, triggers, procedures, views and screens | §1 | All |
@@ -653,7 +624,7 @@ Also update the Milestone 1 **scope and assumptions**:
 7. The bracket and leaderboards update.
 
 **Submission checklist:**
-- [ ] 1. SQL script(s): `sql/sports_management.sql` (and `sample_data.sql`). Tested on a fresh database with `ON_ERROR_STOP=1`.
+- [ ] 1. SQL script(s): the `sql/` folder (or `01`–`05` concatenated into one `sports_management.sql`). Tested with `setup` on a fresh database: no errors, every test PASS.
 - [ ] 2. Proof of interview: **video** (§3 Step 8).
 - [ ] 3. Code ZIP: `sql/`, `server/`, `client/`, `README.md` and `.env.example`, with **no `node_modules` and no `.env`**. Unzip it into an empty folder and follow the README to confirm it runs.
 - [ ] 4. Report PDF (§6 checklist).

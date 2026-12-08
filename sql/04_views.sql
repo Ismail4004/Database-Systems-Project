@@ -1,0 +1,11 @@
+-- =====================================================================
+-- CS 341 | Multi-Sport Tournament Management System
+-- 04_views.sql : read-only views for the screens               Owner: C
+--
+-- Goes here:
+--   v_points_table       Milestone 1 version (optionally the tie-breaker, review 5.11)
+--   v_upcoming_fixtures  review 5.9 (future matches only, with court, round and surface)
+--   v_top_performers     Milestone 1 version
+--
+-- Keep this file ASCII only.
+-- =====================================================================

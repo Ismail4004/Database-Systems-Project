@@ -63,10 +63,10 @@ Football, cricket and basketball are carried over from Milestone 1. **Tennis sin
   - **B** owns triggers, seeding and the draw, and screens S7–S8.
   - **C** owns the other procedures, the views and screens S1, S2, S6 and S9.
   - The mapping is in `PROJECT_GUIDE.md` §1; put your names against the letters there.
-- **Done** means: the enforcing object exists in `sql/sports_management.sql`, its test in `sql/tests.sql` prints `PASS`, and its screen works. When a requirement is done, change its ☐ to ✅ in a commit named like `SRS: FR-21 done (T7 passes)`.
+- **Done** means: the enforcing object exists in `sql/` (the owner's file), its test in `sql/06_tests.sql` prints `PASS`, and, if it has a screen, the screen works. When a requirement is done, change its ☐ to ✅ in a commit named like `SRS: FR-21 done (T7 passes)`.
 - **Changing a requirement:** edit this SRS first, then update the guide and review if they're affected, and add a line to the change log (§11). Discuss before changing anything marked **Must**.
 - **Reading the IDs:**
-  - **T1–T23** are the tests (`PROJECT_GUIDE.md` §3 Step 5).
+  - **T1–T25** are the tests (`PROJECT_GUIDE.md` §3 Step 5).
   - **S1–S9** are the screens (`PROJECT_GUIDE.md` §4).
   - **B1–B16** are the Milestone 1 bugs being fixed (`MILESTONE1_REVIEW.md` §5).
 
@@ -153,14 +153,14 @@ Each row shows: ID, requirement, priority (Pri), source, the object that enforce
 ### 3.2 Disciplines
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-03 | store for every discipline its maximum entry size, points for a win, draw and loss, whether draws are allowed, its match duration and its score unit | Must | M1, Q8, Q14, Q15 | `sport` columns + CHECKs | — | — | A | ☐ |
+| FR-03 | store for every discipline its maximum entry size, points for a win, draw and loss, whether draws are allowed, its match duration and its score unit | Must | M1, Q8, Q14, Q15 | `sport` columns + CHECKs | — | — | A | ✅ |
 | FR-04 | support tennis **singles, doubles and team** events, whose entries hold 1, 2 and up to 6 players | Must | Q8, Q12, Q2 | `sport` rows, `trg_roster_limit` | S4, S5 | T1 | A | ☐ |
 
 ### 3.3 Venues
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
 | FR-05 | let the admin create, view, edit and delete venues, each with city, capacity, **number of courts** and **surface** (synthetic, clay, grass, hard) | Must | Q4, Q13 | `venue` | S3 | — | A | ☐ |
-| FR-06 | refuse to delete a venue that has matches | Must | M1 | FK `ON DELETE RESTRICT` | S3 | T23 | A | ☐ |
+| FR-06 | refuse to delete a venue that has matches | Must | M1 | FK `ON DELETE RESTRICT` | S3 | T23 | A | ✅ |
 
 ### 3.4 Entries and players
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
@@ -169,13 +169,13 @@ Each row shows: ID, requirement, priority (Pri), source, the object that enforce
 | FR-08 | never change an entry's discipline after it has been created | Should | B15 | App (UPDATE excludes `sport_id`) | S4 | — | A | ☐ |
 | FR-09 | let users add, edit and remove players with date of birth, position, an optional jersey number (0–99, unique within the entry) and an optional **ranking** | Must | M1, Q11 | `player`, CHECK, `UNIQUE` | S5 | T2 | A | ☐ |
 | FR-10 | reject a player when the entry is already at its discipline's maximum. This includes moving a player in from another entry, and two users adding at the same moment. | Must | Q12, B7 | `trg_roster_limit` (with a `FOR UPDATE` lock) | S5 | T1 | B | ☐ |
-| FR-11 | refuse to delete a player who has statistics, or an entry that has matches | Must | B14 | FK `ON DELETE RESTRICT` | S4, S5 | T23 | A | ☐ |
+| FR-11 | refuse to delete a player who has statistics, or an entry that has matches | Must | B14 | FK `ON DELETE RESTRICT` | S4, S5 | T23 | A | ✅ |
 
 ### 3.5 Tournaments
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
 | FR-12 | let the admin create a tournament with discipline, name, start and end dates, **format** (knockout or round robin), **sponsorship budget** and **prize money** | Must | Q4, Q8–Q10 | `tournament` | S6 | — | C | ☐ |
-| FR-13 | reject prize money greater than the sponsorship budget | Must | Q4 | CHECK | S6 | T21 | A | ☐ |
+| FR-13 | reject prize money greater than the sponsorship budget | Must | Q4 | CHECK | S6 | T21 | A | ✅ |
 | FR-14 | move a tournament from **upcoming** to **ongoing** when its first result is recorded, and to **completed** only once no scheduled matches remain; it can be cancelled from upcoming or ongoing | Must | M1, B1, B9 | `sp_record_result`, `sp_complete_tournament`, CHECK | S6 | T4, T22 | C | ☐ |
 | FR-15 | allow details and format to be edited only while upcoming; a tournament with completed matches is cancelled, not deleted | Should | Q9, B2 | S6 UPDATE condition, `trg_a_lock_completed_match` | S6 | T18 | C | ☐ |
 
@@ -308,7 +308,7 @@ Any failure rolls the whole save back.
 | sport_id | SERIAL | PK |
 | name | VARCHAR(50) | NOT NULL, UNIQUE (e.g. "Tennis Doubles") |
 | max_roster | INT | NOT NULL, > 0: maximum players per entry (squad size) |
-| points_win / points_draw / points_loss | INT | NOT NULL, ≥ 0 (defaults 3 / 1 / 0) |
+| points_win / points_draw / points_loss | INT | NOT NULL, ≥ 0 (defaults 3 / 1 / 0); win ≥ draw ≥ loss |
 | allows_draw | BOOLEAN | NOT NULL, default TRUE (FALSE for tennis and basketball) |
 | match_duration_minutes | INT | NOT NULL, 15–600, default 120 |
 | score_unit | VARCHAR(20) | NOT NULL, one of goals, runs, points, sets, rubbers |
@@ -373,7 +373,7 @@ Any failure rolls the whole save back.
 | match_datetime | TIMESTAMP | NOT NULL, within the tournament dates (trigger) |
 | home_score, away_score | INT | NULL or ≥ 0 |
 | umpire_name | VARCHAR(100) | NULL until completed (Q15) |
-| status | VARCHAR(15) | NOT NULL, scheduled, completed or cancelled (default scheduled); a completed match needs both scores and an umpire |
+| status | VARCHAR(15) | NOT NULL, scheduled, completed or cancelled (default scheduled); a completed match needs both scores and an umpire; any other match has no score |
 
 **match_stat**
 | Column | Type | Constraints / meaning |
@@ -458,7 +458,7 @@ The browser talks to the API over HTTP/JSON on localhost. Errors return HTTP 400
 | NFR-03 | Concurrency | Two users can't jointly exceed an entry's size, and multi-step writes are atomic. | `SELECT … FOR UPDATE` in `trg_roster_limit`; transaction in S8 | B | ☐ |
 | NFR-04 | Security | No SQL is built by string concatenation, and no credentials are committed to git. | Parameterized queries; `.env` in `.gitignore`, `.env.example` committed | B | ☐ |
 | NFR-05 | Performance | Clash checks and screen queries use indexes, and every screen loads in under 1 s on the sample data. | The 5 indexes (§5.3) | A | ☐ |
-| NFR-06 | Reproducibility | The database rebuilds from scratch with two scripts, with no errors, and the sample data always looks current. | `ON_ERROR_STOP=1`; dates relative to `CURRENT_DATE` | A | ☐ |
+| NFR-06 | Reproducibility | The database rebuilds from scratch with one command (`setup`), with no errors, and the sample data always looks current. | `setup.bat`/`setup.sh`, `ON_ERROR_STOP`; dates relative to `CURRENT_DATE` | A | ✅ |
 | NFR-07 | Maintainability | Rules are data where possible, and the naming is consistent. | `sport` columns; the `fn_`, `trg_`, `sp_`, `v_` and `idx_` prefixes | All | ☐ |
 | NFR-08 | Usability | A first-time user can complete the demo journey without help. | UI-1 to UI-3; demo script in guide §7 | C | ☐ |
 
@@ -467,8 +467,8 @@ The browser talks to the API over HTTP/JSON on localhost. Errors return HTTP 400
 ## 8. Acceptance criteria
 
 The system is ready to submit when all of these hold:
-1. `sql/sports_management.sql`, then `sql/sample_data.sql`, run on an empty `tournament_db` with **no errors**.
-2. `sql/tests.sql` prints **PASS for every test T1–T23**. Paste the output into report §5.
+1. `setup.bat` / `setup.sh` rebuilds `tournament_db` from `sql/01`–`05` with **no errors**.
+2. `sql/06_tests.sql` prints **PASS for every test T1–T25**. Paste the output into report §5.
 3. Every **Must** requirement in §3 and §7 is ✅.
 4. The demo journey in `PROJECT_GUIDE.md` §7 runs end to end in the app, including the rejected actions.
 5. The submission checklist in `PROJECT_GUIDE.md` §7 is complete, including the **video** proof of the interview.
@@ -527,7 +527,7 @@ The system is ready to submit when all of these hold:
 |---|---|---|---|
 | OI-1 | Coach's name: the transcript says "Imad", `intervieweedetails.md` says "Eibad Sarwar". Confirm before the report. | C | Open |
 | OI-2 | Proof of interview must be a **video**, and only audio exists. Record a short video follow-up, and ask the instructor whether the audio is acceptable. | C | Open |
-| OI-3 | Keep `tournament_team.played`, or compute it in the view? (Review A4.) | A | Open |
+| OI-3 | Keep `tournament_team.played`, or compute it in the view? (Review A4.) | A | **Closed**: kept as a documented derived column with `CHECK (played = won + drawn + lost)` |
 | OI-4 | Implement the optional score-difference tie-breaker? (Review §5.11.) | B | Open |
 | OI-5 | Assign names to owners A, B and C (`PROJECT_GUIDE.md` §1). | All | Open |
 
@@ -535,3 +535,4 @@ The system is ready to submit when all of these hold:
 | Version | Date | Change | By |
 |---|---|---|---|
 | 1.0 | 2026-12-07 | Baseline: M1 scope, plus the review fixes and the tennis requirements from the coach interview | Team |
+| 1.1 | 2026-12-08 | `sql/` split into one file per owner with a one-command `setup`; schema, sample data and A's tests done (FR-03, FR-06, FR-11, FR-13, NFR-06); OI-3 closed; T24–T25 added | A |

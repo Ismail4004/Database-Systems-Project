@@ -1,0 +1,16 @@
+-- =====================================================================
+-- CS 341 | Multi-Sport Tournament Management System
+-- 03_procedures.sql : registration, scheduling and results    Owner: C
+--
+-- Goes here (corrected SQL in docs/MILESTONE1_REVIEW.md):
+--   sp_register_team        Milestone 1 version (unchanged)
+--   sp_withdraw_team        review 5.10
+--   sp_schedule_match       review 5.4 (takes court and round; no status change)
+--   sp_record_result        review 5.5 (needs the umpire; first result starts the tournament)
+--   sp_complete_tournament  review 5.7
+--
+-- Notes
+--  * The tables come from 01_schema.sql; don't redefine them here.
+--  * Keep this file ASCII only (no curly quotes or long dashes).
+--  * Add your tests to section C of 06_tests.sql.
+-- =====================================================================

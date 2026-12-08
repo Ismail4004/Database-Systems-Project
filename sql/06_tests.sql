@@ -380,6 +380,98 @@ CALL pg_temp.expect_ok('T20c a valid stat on a completed match',
 -- upcoming, football allows draws, tennis and basketball do not.
 -- =====================================================================
 
+-- T3 Same discipline only
+CALL pg_temp.expect_error('T3a a doubles pair into a singles tournament',
+    $q$ CALL sp_register_team(7, 19) $q$, 'P0001');
+CALL pg_temp.expect_ok('T3b a singles entry into a singles tournament',
+    $q$ CALL sp_register_team(7, 11) $q$);
+CALL pg_temp.expect_error('T3c registering the same entry twice',
+    $q$ CALL sp_register_team(7, 26) $q$, 'P0001');
+
+-- T4 Registration window (B1): open until the first result, even after fixtures exist
+CALL pg_temp.expect_error('T4a registering in an ongoing tournament',
+    $q$ CALL sp_register_team(4, 26) $q$, 'P0001');
+CALL sp_schedule_match(7, 6, 26, 27, (CURRENT_DATE + 4) + TIME '10:00', 1, 1);    -- setup: a fixture in tournament 7
+CALL pg_temp.expect_ok('T4b registering after a fixture has been scheduled (B1)',
+    $q$ CALL sp_register_team(7, 11) $q$);
+
+-- T5 Withdrawing (B13)
+CALL pg_temp.expect_error('T5a withdrawing an entry that has a fixture',
+    $q$ CALL sp_withdraw_team(7, 26) $q$, 'P0001');
+CALL pg_temp.expect_ok('T5b withdrawing an entry with no fixtures',
+    $q$ CALL sp_withdraw_team(7, 29) $q$);
+CALL pg_temp.expect_error('T5c withdrawing from a tournament that has started',
+    $q$ CALL sp_withdraw_team(4, 17) $q$, 'P0001');
+CALL pg_temp.expect_error('T5d withdrawing an entry that is not registered',
+    $q$ CALL sp_withdraw_team(7, 11) $q$, 'P0001');
+DELETE FROM match WHERE tournament_id = 7;                                          -- undo the setup
+
+-- T15 No draws where a winner is needed (Q8, B6)
+CALL pg_temp.expect_error('T15a a tennis knockout final ending level',
+    $q$ CALL sp_record_result(19, 1, 1, 'Saima Akhtar') $q$, 'P0001');
+CALL pg_temp.expect_error('T15b a basketball game ending level',
+    $q$ CALL sp_record_result(11, 80, 80, 'Nasir Hussain') $q$, 'P0001');
+CALL pg_temp.expect_ok('T15c a football round-robin draw',
+    $q$ CALL sp_record_result(5, 1, 1, 'Asif Iqbal') $q$);
+CALL pg_temp.expect_error('T15d recording a result twice',
+    $q$ CALL sp_record_result(1, 3, 0, 'Asif Iqbal') $q$, 'P0001');
+
+-- T16 Every result names the umpire (Q15)
+CALL pg_temp.expect_error('T16a a result without an umpire',
+    $q$ CALL sp_record_result(5, 2, 0, NULL) $q$, '23514');
+CALL pg_temp.expect_ok('T16b a result with an umpire',
+    $q$ CALL sp_record_result(5, 2, 0, 'Asif Iqbal') $q$);
+
+-- T22 Completing a tournament (B9), and the first result starting one (B1)
+CALL pg_temp.expect_error('T22a completing while fixtures are still scheduled',
+    $q$ CALL sp_complete_tournament(1) $q$, 'P0001');
+CALL pg_temp.expect_error('T22b completing a tournament that has not started',
+    $q$ CALL sp_complete_tournament(7) $q$, 'P0001');
+DO $$
+DECLARE
+    v_status VARCHAR(15);
+BEGIN
+    BEGIN
+        CALL sp_record_result(19, 2, 1, 'Saima Akhtar');      -- the men's final, the last match of tournament 4
+        CALL sp_complete_tournament(4);
+        SELECT status INTO v_status FROM tournament WHERE tournament_id = 4;
+        RAISE EXCEPTION USING ERRCODE = 'ZZ003';              -- undo
+    EXCEPTION WHEN SQLSTATE 'ZZ003' THEN NULL;
+    END;
+    CALL pg_temp.ok('T22c completing after the last result', v_status = 'completed', 'tournament 4 is ' || v_status);
+END $$;
+DO $$
+DECLARE
+    v_before VARCHAR(15);
+    v_after  VARCHAR(15);
+    v_match  INT;
+BEGIN
+    BEGIN
+        CALL sp_make_knockout_draw(7, 6, (CURRENT_DATE + 4) + TIME '10:00');
+        SELECT status INTO v_before FROM tournament WHERE tournament_id = 7;
+        SELECT MIN(match_id) INTO v_match FROM match WHERE tournament_id = 7;   -- CALL arguments can't hold subqueries
+        CALL sp_record_result(v_match, 2, 0, 'Farah Naz');
+        SELECT status INTO v_after FROM tournament WHERE tournament_id = 7;
+        RAISE EXCEPTION USING ERRCODE = 'ZZ003';              -- undo
+    EXCEPTION WHEN SQLSTATE 'ZZ003' THEN NULL;
+    END;
+    CALL pg_temp.ok('T22d scheduling keeps a tournament upcoming; the first result makes it ongoing',
+                    v_before = 'upcoming' AND v_after = 'ongoing', v_before || ' -> ' || v_after);
+END $$;
+
+-- Views (FR-36, FR-37, FR-39)
+INSERT INTO test_result (test, passed, detail) VALUES ('V1 v_upcoming_fixtures lists only future scheduled matches',
+    (SELECT COUNT(*) FROM v_upcoming_fixtures)
+      = (SELECT COUNT(*) FROM match WHERE status = 'scheduled' AND match_datetime >= LOCALTIMESTAMP)
+    AND NOT EXISTS (SELECT 1 FROM v_upcoming_fixtures WHERE match_datetime < LOCALTIMESTAMP),
+    (SELECT COUNT(*) FROM v_upcoming_fixtures) || ' fixtures');
+INSERT INTO test_result (test, passed, detail) VALUES ('V2 v_points_table ranks the T20 Cup winner first',
+    (SELECT team FROM v_points_table WHERE tournament_id = 2 AND position = 1) = 'Seaview Riders',
+    'Seaview Riders: 2 wins, 4 points');
+INSERT INTO test_result (test, passed, detail) VALUES ('V3 v_top_performers totals runs across matches',
+    (SELECT total FROM v_top_performers WHERE tournament_id = 2 AND stat_type = 'runs' AND player = 'Babar Hashmi') = 130,
+    'Babar Hashmi 78 + 52 = 130');
+
 
 
 -- =====================================================================

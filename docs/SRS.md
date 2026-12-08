@@ -537,3 +537,4 @@ The system is ready to submit when all of these hold:
 | 1.0 | 2026-12-07 | Baseline: M1 scope, plus the review fixes and the tennis requirements from the coach interview | Team |
 | 1.1 | 2026-12-08 | `sql/` split into one file per owner with a one-command `setup`; schema, sample data and A's tests done (FR-03, FR-06, FR-11, FR-13, NFR-06); OI-3 closed; T24–T25 added | A |
 | 1.2 | 2026-12-08 | B's database objects done: 5 triggers, `sp_seed_entries`, `sp_make_knockout_draw`; tests T1, T6–T14, T17–T20 pass. FR-26 done; the database side of FR-10, FR-18–FR-25, FR-27, FR-31, FR-32 and FR-34 passes, and they are ticked once their screens work | B |
+| 1.3 | 2026-12-08 | C's database objects done: 5 procedures and 3 views; tests T3–T5, T15, T16, T22 and view checks V1–V3 pass. The database side of FR-14, FR-16, FR-17, FR-20, FR-29, FR-30, FR-36, FR-37 and FR-39 passes, and they are ticked once their screens work | C |

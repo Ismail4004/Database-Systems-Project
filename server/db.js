@@ -2,7 +2,12 @@
 // PGUSER and PGPASSWORD from server/.env.
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
+
+// Hand DATE and TIMESTAMP back as plain text ('2026-12-11', '2026-12-11 16:00:00').
+// Turning them into JS Dates would shift them by the time zone (Karachi is UTC+5).
+types.setTypeParser(1082, (v) => v);   // date
+types.setTypeParser(1114, (v) => v);   // timestamp without time zone
 
 const pool = new Pool();
 

@@ -16,12 +16,26 @@ app.use('/api', require('./routes/c'));   // C: dashboard, tournaments, leaderbo
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'No such API route' }));
 
+// Constraint errors get a short lead-in naming the rule; messages we wrote
+// ourselves (RAISE EXCEPTION, code P0001) are already readable and pass as-is.
+function friendly(err) {
+  switch (err.code) {
+    case '23505': return `Already exists (${err.constraint})`;                       // UNIQUE
+    case '23514': return `Value not allowed by rule ${err.constraint}`;              // CHECK
+    case '23502': return `Missing value: ${err.column} is required`;                 // NOT NULL
+    case '23001': return `Still in use, so it can't be deleted (${err.constraint})`;  // FK RESTRICT
+    case '23503': return `Linked record problem (${err.constraint})`;                // FK
+    case '22P02': return 'A number or date field has an invalid value';
+    default:      return err.message;
+  }
+}
+
 // Errors. A message raised by a trigger or procedure (RAISE EXCEPTION) or a
 // broken constraint goes back to the screen unchanged: that's how the
 // database's business rules show up in the UI.
 app.use((err, req, res, next) => {
   if (err.code) {                                   // an error from PostgreSQL
-    return res.status(400).json({ error: err.message, detail: err.detail, code: err.code });
+    return res.status(400).json({ error: friendly(err), detail: err.detail, code: err.code });
   }
   console.error(err);
   res.status(500).json({ error: 'Server error: ' + err.message });

@@ -529,6 +529,15 @@ LIMIT 10;
 
 **Stack** (as stated in Milestone 1): React (Vite) → Express → `pg` (node-postgres) → PostgreSQL 18. Node 22 is installed.
 
+> **The skeleton is done (B).** Run it with `npm install` then `npm run dev` from the repo root (see README). Already in place:
+> - `server/db.js` (the pool, plus `withTransaction`)
+> - the error handler in `server/index.js`
+> - `GET /api/health` and `GET /api/lookups` (all dropdown data)
+> - one routes file per owner
+> - the client: router, the Admin / entry-contact switcher, `api.js`, `useApi`, `ErrorBox`, and a placeholder page for each of S1–S9
+>
+> The commands and snippets below are how it was built. Each owner now only fills in their own pages and routes.
+
 ```bash
 mkdir server && cd server && npm init -y && npm i express pg cors dotenv
 cd .. && npm create vite@latest client -- --template react && cd client && npm i && npm i react-router-dom

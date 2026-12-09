@@ -1,0 +1,13 @@
+{
+  "name": "tournament-management",
+  "private": true,
+  "description": "CS 341 Multi-Sport Tournament Management System: Express API + React client",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "start": "npm run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

@@ -23,6 +23,18 @@ To browse the data, open pgAdmin, refresh **Databases**, then open `tournament_d
 - *password authentication failed:* use the password you chose when you installed PostgreSQL.
 - *Different user or port:* set `PGUSER` or `PGPORT` before running the script.
 
+## Run the app
+
+You need **Node.js 18 or newer**. Build the database first (above).
+
+1. Copy `server/.env.example` to `server/.env` and put your postgres password in it. This file is git-ignored.
+2. In the repo folder, run `npm install` (once), then `npm run dev`.
+3. Open http://localhost:5173. The dashboard should say *Connected to tournament_db*.
+
+`npm run dev` starts both parts: the Express API on port 3001, and the React client on port 5173, which forwards `/api` calls to the API. Use the switcher in the top right to act as the Admin or as an entry's contact.
+
+**Adding a screen:** put its page in `client/src/pages/` (each one already has a placeholder) and its API routes in your own file, `server/routes/a.js`, `b.js` or `c.js`. Use `api.get/post/put/del` from `client/src/api.js`, and show errors with `<ErrorBox>`. A message raised by a trigger or procedure then appears on screen unchanged.
+
 ## What's where
 
 Owners: **A** Omer Qazi, **B** Junaid Ahmed, **C** Muhammad Ismail.
@@ -36,6 +48,8 @@ Owners: **A** Omer Qazi, **B** Junaid Ahmed, **C** Muhammad Ismail.
 | `sql/05_sample_data.sql` | Simulated data for 7 tournaments, with dates relative to today | A |
 | `sql/06_tests.sql` | One section per owner; everything is rolled back afterwards | All |
 | `sql/build.sql` | Runs the files above in order (used by the setup scripts) | — |
+| `server/` | Express API: `db.js` (pool + transaction helper), `index.js` (error handler), `routes/a.js`, `b.js`, `c.js` (one per owner) | B (skeleton), each owner their routes |
+| `client/` | React + Vite + Pico.css: `src/pages/` has one page per screen (S1–S9), plus `api.js`, `ErrorBox`, and the role switcher | B (skeleton), each owner their pages |
 | `docs/SRS.md` | **What** the system must do: FR/NFR list, owners, done boxes | — |
 | `docs/PROJECT_GUIDE.md` | **How** to build each part, plus the report and submission checklists | — |
 | `docs/MILESTONE1_REVIEW.md` | Milestone 1 fixes, with corrected SQL for every trigger and procedure | — |

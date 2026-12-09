@@ -534,7 +534,7 @@ LIMIT 10;
 > - the error handler in `server/index.js`
 > - `GET /api/health` and `GET /api/lookups` (all dropdown data)
 > - one routes file per owner
-> - the client: router, the Admin / entry-contact switcher, `api.js`, `useApi`, `ErrorBox`, and a placeholder page for each of S1–S9
+> - the client: router, the Admin / entry-contact switcher, `api.js`, `useApi`, `ErrorBox`, and a page for each of S1–S9. **All nine screens are now built** (A: S3–S5, B: S7–S8, C: S1, S2, S6, S9)
 >
 > The commands and snippets below are how it was built. Each owner now only fills in their own pages and routes.
 

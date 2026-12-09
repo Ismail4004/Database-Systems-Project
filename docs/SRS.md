@@ -147,82 +147,82 @@ Each row shows: ID, requirement, priority (Pri), source, the object that enforce
 ### 3.1 Access
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-01 | let a user start as **Admin** or as the **contact of one entry**, without a password | Must | M1 §1.1 | App | S1 | — | C | ☐ |
-| FR-02 | let an entry contact edit only their own entry and roster | Should | M1 §1.1 | App | S4, S5 | — | A | ☐ |
+| FR-01 | let a user start as **Admin** or as the **contact of one entry**, without a password | Must | M1 §1.1 | App | S1 | — | C | ✅ |
+| FR-02 | let an entry contact edit only their own entry and roster | Should | M1 §1.1 | App | S4, S5 | — | A | ✅ |
 
 ### 3.2 Disciplines
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
 | FR-03 | store for every discipline its maximum entry size, points for a win, draw and loss, whether draws are allowed, its match duration and its score unit | Must | M1, Q8, Q14, Q15 | `sport` columns + CHECKs | — | — | A | ✅ |
-| FR-04 | support tennis **singles, doubles and team** events, whose entries hold 1, 2 and up to 6 players | Must | Q8, Q12, Q2 | `sport` rows, `trg_roster_limit` | S4, S5 | T1 | A | ☐ |
+| FR-04 | support tennis **singles, doubles and team** events, whose entries hold 1, 2 and up to 6 players | Must | Q8, Q12, Q2 | `sport` rows, `trg_roster_limit` | S4, S5 | T1 | A | ✅ |
 
 ### 3.3 Venues
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-05 | let the admin create, view, edit and delete venues, each with city, capacity, **number of courts** and **surface** (synthetic, clay, grass, hard) | Must | Q4, Q13 | `venue` | S3 | — | A | ☐ |
+| FR-05 | let the admin create, view, edit and delete venues, each with city, capacity, **number of courts** and **surface** (synthetic, clay, grass, hard) | Must | Q4, Q13 | `venue` | S3 | — | A | ✅ |
 | FR-06 | refuse to delete a venue that has matches | Must | M1 | FK `ON DELETE RESTRICT` | S3 | T23 | A | ✅ |
 
 ### 3.4 Entries and players
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-07 | let users create, view, edit and delete entries in exactly one discipline, with a name unique within that discipline and a unique contact email | Must | M1, Q8 | `team`, FK, `UNIQUE` | S4 | — | A | ☐ |
-| FR-08 | never change an entry's discipline after it has been created | Should | B15 | App (UPDATE excludes `sport_id`) | S4 | — | A | ☐ |
-| FR-09 | let users add, edit and remove players with date of birth, position, an optional jersey number (0–99, unique within the entry) and an optional **ranking** | Must | M1, Q11 | `player`, CHECK, `UNIQUE` | S5 | T2 | A | ☐ |
-| FR-10 | reject a player when the entry is already at its discipline's maximum. This includes moving a player in from another entry, and two users adding at the same moment. | Must | Q12, B7 | `trg_roster_limit` (with a `FOR UPDATE` lock) | S5 | T1 | B | ☐ |
+| FR-07 | let users create, view, edit and delete entries in exactly one discipline, with a name unique within that discipline and a unique contact email | Must | M1, Q8 | `team`, FK, `UNIQUE` | S4 | — | A | ✅ |
+| FR-08 | never change an entry's discipline after it has been created | Should | B15 | App (UPDATE excludes `sport_id`) | S4 | — | A | ✅ |
+| FR-09 | let users add, edit and remove players with date of birth, position, an optional jersey number (0–99, unique within the entry) and an optional **ranking** | Must | M1, Q11 | `player`, CHECK, `UNIQUE` | S5 | T2 | A | ✅ |
+| FR-10 | reject a player when the entry is already at its discipline's maximum. This includes moving a player in from another entry, and two users adding at the same moment. | Must | Q12, B7 | `trg_roster_limit` (with a `FOR UPDATE` lock) | S5 | T1 | B | ✅ |
 | FR-11 | refuse to delete a player who has statistics, or an entry that has matches | Must | B14 | FK `ON DELETE RESTRICT` | S4, S5 | T23 | A | ✅ |
 
 ### 3.5 Tournaments
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-12 | let the admin create a tournament with discipline, name, start and end dates, **format** (knockout or round robin), **sponsorship budget** and **prize money** | Must | Q4, Q8–Q10 | `tournament` | S6 | — | C | ☐ |
+| FR-12 | let the admin create a tournament with discipline, name, start and end dates, **format** (knockout or round robin), **sponsorship budget** and **prize money** | Must | Q4, Q8–Q10 | `tournament` | S6 | — | C | ✅ |
 | FR-13 | reject prize money greater than the sponsorship budget | Must | Q4 | CHECK | S6 | T21 | A | ✅ |
-| FR-14 | move a tournament from **upcoming** to **ongoing** when its first result is recorded, and to **completed** only once no scheduled matches remain; it can be cancelled from upcoming or ongoing | Must | M1, B1, B9 | `sp_record_result`, `sp_complete_tournament`, CHECK | S6 | T4, T22 | C | ☐ |
-| FR-15 | allow details and format to be edited only while upcoming; a tournament with completed matches is cancelled, not deleted | Should | Q9, B2 | S6 UPDATE condition, `trg_a_lock_completed_match` | S6 | T18 | C | ☐ |
+| FR-14 | move a tournament from **upcoming** to **ongoing** when its first result is recorded, and to **completed** only once no scheduled matches remain; it can be cancelled from upcoming or ongoing | Must | M1, B1, B9 | `sp_record_result`, `sp_complete_tournament`, CHECK | S6 | T4, T22 | C | ✅ |
+| FR-15 | allow details and format to be edited only while upcoming; a tournament with completed matches is cancelled, not deleted | Should | Q9, B2 | S6 UPDATE condition, `trg_a_lock_completed_match` | S6 | T18 | C | ✅ |
 
 ### 3.6 Registration
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-16 | register an entry only for a tournament of its own discipline, and only while it is upcoming, including after fixtures have been scheduled | Must | M1, B1 | `sp_register_team` | S6 | T3, T4 | C | ☐ |
-| FR-17 | allow an entry to withdraw only before the start, and only if it has no active fixtures | Should | B13 | `sp_withdraw_team` | S6 | T5 | C | ☐ |
+| FR-16 | register an entry only for a tournament of its own discipline, and only while it is upcoming, including after fixtures have been scheduled | Must | M1, B1 | `sp_register_team` | S6 | T3, T4 | C | ✅ |
+| FR-17 | allow an entry to withdraw only before the start, and only if it has no active fixtures | Should | B13 | `sp_withdraw_team` | S6 | T5 | C | ✅ |
 
 ### 3.7 Seeding and draw
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-18 | seed every entry of an upcoming tournament by the best ranking among its players, with unranked entries last | Must | Q11 | `sp_seed_entries` | S7 | T13 | B | ☐ |
-| FR-19 | generate the first knockout round (seed 1 v last, seed 2 v second-last, …) spread across the venue's courts and then the next time slots. This works only for an upcoming knockout with 4, 8, 16 … entries and no existing draw. | Must | Q5, Q7, Q9, Q11 | `sp_make_knockout_draw` | S7 | T14 | B | ☐ |
+| FR-18 | seed every entry of an upcoming tournament by the best ranking among its players, with unranked entries last | Must | Q11 | `sp_seed_entries` | S7 | T13 | B | ✅ |
+| FR-19 | generate the first knockout round (seed 1 v last, seed 2 v second-last, …) spread across the venue's courts and then the next time slots. This works only for an upcoming knockout with 4, 8, 16 … entries and no existing draw. | Must | Q5, Q7, Q9, Q11 | `sp_make_knockout_draw` | S7 | T14 | B | ✅ |
 
 ### 3.8 Scheduling
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-20 | schedule a match between two different registered entries, at a venue, court and round, within the tournament's dates | Must | M1, B10 | `sp_schedule_match`, `trg_validate_match`, CHECK | S7 | T6, T10 | C | ☐ |
-| FR-21 | never place two overlapping matches on the same court of a venue, using each discipline's match duration | Must | Q14, B5 | `trg_validate_match` | S7 | T7 | B | ☐ |
-| FR-22 | let an entry play at most one match per day within a tournament | Must | Q14 | `trg_validate_match` | S7 | T8 | B | ☐ |
-| FR-23 | require an entry to rest at least as long as its previous match before a match in another tournament | Should | Q14 | `trg_validate_match` | S7 | T9 | B | ☐ |
-| FR-24 | in a round robin, let each pair of entries meet only once | Must | Q9 | `trg_validate_match` | S7 | T11 | B | ☐ |
-| FR-25 | in a knockout, never schedule an entry that has lost, and let each entry play at most once per round | Must | Q8 | `trg_validate_match` | S7 | T12 | B | ☐ |
+| FR-20 | schedule a match between two different registered entries, at a venue, court and round, within the tournament's dates | Must | M1, B10 | `sp_schedule_match`, `trg_validate_match`, CHECK | S7 | T6, T10 | C | ✅ |
+| FR-21 | never place two overlapping matches on the same court of a venue, using each discipline's match duration | Must | Q14, B5 | `trg_validate_match` | S7 | T7 | B | ✅ |
+| FR-22 | let an entry play at most one match per day within a tournament | Must | Q14 | `trg_validate_match` | S7 | T8 | B | ✅ |
+| FR-23 | require an entry to rest at least as long as its previous match before a match in another tournament | Should | Q14 | `trg_validate_match` | S7 | T9 | B | ✅ |
+| FR-24 | in a round robin, let each pair of entries meet only once | Must | Q9 | `trg_validate_match` | S7 | T11 | B | ✅ |
+| FR-25 | in a knockout, never schedule an entry that has lost, and let each entry play at most once per round | Must | Q8 | `trg_validate_match` | S7 | T12 | B | ✅ |
 | FR-26 | always create a new match as **scheduled**, with no score | Must | B3 | `trg_validate_match` | — | T19 | B | ✅ |
-| FR-27 | let the admin reschedule or cancel a scheduled match, re-checking every scheduling rule on a reschedule | Must | M1 | `trg_validate_match` | S7 | T7 | B | ☐ |
-| FR-28 | show which courts at a venue are free at a given time | Could | Q4 | S7 query | S7 | — | B | ☐ |
+| FR-27 | let the admin reschedule or cancel a scheduled match, re-checking every scheduling rule on a reschedule | Must | M1 | `trg_validate_match` | S7 | T7 | B | ✅ |
+| FR-28 | show which courts at a venue are free at a given time | Could | Q4 | S7 query | S7 | — | B | ✅ |
 
 ### 3.9 Results and standings
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-29 | record a final score in the discipline's score unit together with the **umpire's name**, marking the match completed | Must | Q15 | `sp_record_result`, CHECK | S8 | T16 | C | ☐ |
-| FR-30 | reject a level score where the discipline doesn't allow draws or the tournament is a knockout | Must | Q8, B6 | `sp_record_result` | S8 | T15 | C | ☐ |
-| FR-31 | on completion, update both entries' played, won, drawn, lost and points automatically, using the discipline's points rules | Must | M1 | `trg_update_standings` (AFTER) | S6 | T17 | B | ☐ |
-| FR-32 | never allow a completed match to be modified or deleted | Must | Q16, B2 | `trg_a_lock_completed_match` | S7, S8 | T18 | B | ☐ |
-| FR-33 | save a result and its statistics together or not at all (one transaction) | Should | — | API transaction | S8 | — | B | ☐ |
+| FR-29 | record a final score in the discipline's score unit together with the **umpire's name**, marking the match completed | Must | Q15 | `sp_record_result`, CHECK | S8 | T16 | C | ✅ |
+| FR-30 | reject a level score where the discipline doesn't allow draws or the tournament is a knockout | Must | Q8, B6 | `sp_record_result` | S8 | T15 | C | ✅ |
+| FR-31 | on completion, update both entries' played, won, drawn, lost and points automatically, using the discipline's points rules | Must | M1 | `trg_update_standings` (AFTER) | S6 | T17 | B | ✅ |
+| FR-32 | never allow a completed match to be modified or deleted | Must | Q16, B2 | `trg_a_lock_completed_match` | S7, S8 | T18 | B | ✅ |
+| FR-33 | save a result and its statistics together or not at all (one transaction) | Should | — | API transaction | S8 | — | B | ✅ |
 
 ### 3.10 Statistics and views
 | ID | The system shall … | Pri | Source | Enforced by | Screen | Test | Owner | Done |
 |---|---|---|---|---|---|---|---|---|
-| FR-34 | record per-player statistics, from a fixed list of stat types, only for completed matches and only for players of the two entries | Must | M1, B11 | `trg_validate_match_stat`, CHECK | S8 | T20 | B | ☐ |
-| FR-35 | let the admin edit and delete individual statistic rows | Should | M1 | `match_stat` | S8 | — | B | ☐ |
-| FR-36 | show upcoming fixtures (future only) and the latest results on a dashboard | Must | B12 | `v_upcoming_fixtures` | S2 | — | C | ☐ |
-| FR-37 | show a ranked **points table** for round-robin tournaments | Must | M1 | `v_points_table` | S6 | T17 | C | ☐ |
-| FR-38 | show a **bracket** by round, with seeds, for knockout tournaments | Must | Q8, Q11 | S6 bracket query | S6 | — | C | ☐ |
-| FR-39 | show the top 10 performers per tournament and stat type | Should | M1 | `v_top_performers` | S9 | — | C | ☐ |
-| FR-40 | show the database's own error message whenever an action is rejected | Must | — | API error handler | All | — | B | ☐ |
+| FR-34 | record per-player statistics, from a fixed list of stat types, only for completed matches and only for players of the two entries | Must | M1, B11 | `trg_validate_match_stat`, CHECK | S8 | T20 | B | ✅ |
+| FR-35 | let the admin edit and delete individual statistic rows | Should | M1 | `match_stat` | S8 | — | B | ✅ |
+| FR-36 | show upcoming fixtures (future only) and the latest results on a dashboard | Must | B12 | `v_upcoming_fixtures` | S2 | — | C | ✅ |
+| FR-37 | show a ranked **points table** for round-robin tournaments | Must | M1 | `v_points_table` | S6 | T17 | C | ✅ |
+| FR-38 | show a **bracket** by round, with seeds, for knockout tournaments | Must | Q8, Q11 | S6 bracket query | S6 | — | C | ✅ |
+| FR-39 | show the top 10 performers per tournament and stat type | Should | M1 | `v_top_performers` | S9 | — | C | ✅ |
+| FR-40 | show the database's own error message whenever an action is rejected | Must | — | API error handler | All | — | B | ✅ |
 
 ---
 
@@ -453,13 +453,13 @@ The browser talks to the API over HTTP/JSON on localhost. Errors return HTTP 400
 
 | ID | Category | Requirement | How it's met | Owner | Done |
 |---|---|---|---|---|---|
-| NFR-01 | Integrity | Every business rule is enforced inside the database, so no client can bypass it. | Constraints, triggers and procedures (§3) | All | ☐ |
-| NFR-02 | Normalization | Every table is in 3NF (BCNF), except the documented derived standings columns. | FD table, review §4 | A | ☐ |
-| NFR-03 | Concurrency | Two users can't jointly exceed an entry's size, and multi-step writes are atomic. | `SELECT … FOR UPDATE` in `trg_roster_limit`; transaction in S8 | B | ☐ |
-| NFR-04 | Security | No SQL is built by string concatenation, and no credentials are committed to git. | Parameterized queries; `.env` in `.gitignore`, `.env.example` committed | B | ☐ |
-| NFR-05 | Performance | Clash checks and screen queries use indexes, and every screen loads in under 1 s on the sample data. | The 5 indexes (§5.3) | A | ☐ |
+| NFR-01 | Integrity | Every business rule is enforced inside the database, so no client can bypass it. | Constraints, triggers and procedures (§3) | All | ✅ |
+| NFR-02 | Normalization | Every table is in 3NF (BCNF), except the documented derived standings columns. | FD table, review §4 | A | ✅ |
+| NFR-03 | Concurrency | Two users can't jointly exceed an entry's size, and multi-step writes are atomic. | `SELECT … FOR UPDATE` in `trg_roster_limit`; transaction in S8 | B | ✅ |
+| NFR-04 | Security | No SQL is built by string concatenation, and no credentials are committed to git. | Parameterized queries; `.env` in `.gitignore`, `.env.example` committed | B | ✅ |
+| NFR-05 | Performance | Clash checks and screen queries use indexes, and every screen loads in under 1 s on the sample data. | The 5 indexes (§5.3) | A | ✅ |
 | NFR-06 | Reproducibility | The database rebuilds from scratch with one command (`setup`), with no errors, and the sample data always looks current. | `setup.bat`/`setup.sh`, `ON_ERROR_STOP`; dates relative to `CURRENT_DATE` | A | ✅ |
-| NFR-07 | Maintainability | Rules are data where possible, and the naming is consistent. | `sport` columns; the `fn_`, `trg_`, `sp_`, `v_` and `idx_` prefixes | All | ☐ |
+| NFR-07 | Maintainability | Rules are data where possible, and the naming is consistent. | `sport` columns; the `fn_`, `trg_`, `sp_`, `v_` and `idx_` prefixes | All | ✅ |
 | NFR-08 | Usability | A first-time user can complete the demo journey without help. | UI-1 to UI-3; demo script in guide §7 | C | ☐ |
 
 ---
@@ -538,3 +538,4 @@ The system is ready to submit when all of these hold:
 | 1.1 | 2026-12-08 | `sql/` split into one file per owner with a one-command `setup`; schema, sample data and A's tests done (FR-03, FR-06, FR-11, FR-13, NFR-06); OI-3 closed; T24–T25 added | A |
 | 1.2 | 2026-12-08 | B's database objects done: 5 triggers, `sp_seed_entries`, `sp_make_knockout_draw`; tests T1, T6–T14, T17–T20 pass. FR-26 done; the database side of FR-10, FR-18–FR-25, FR-27, FR-31, FR-32 and FR-34 passes, and they are ticked once their screens work | B |
 | 1.3 | 2026-12-08 | C's database objects done: 5 procedures and 3 views; tests T3–T5, T15, T16, T22 and view checks V1–V3 pass. The database side of FR-14, FR-16, FR-17, FR-20, FR-29, FR-30, FR-36, FR-37 and FR-39 passes, and they are ticked once their screens work | C |
+| 1.4 | 2026-12-09 | All nine screens built (S3–S5 A, S7–S8 B, S1, S2, S6, S9 C). FR-01–FR-40 done: each screen's routes were exercised against `tournament_db`, including the rejected actions. NFR-01–NFR-05 and NFR-07 done; NFR-08 waits for a first-time user to run the demo journey | Team |

@@ -1,0 +1,105 @@
+% 5.6 Triggers, seeding and the knockout draw (owner: B)
+\subsection{Triggers}\label{sec:triggers}
+Five triggers enforce the rules that depend on other rows. All are written in PL/pgSQL in \code{sql/02_triggers_and_draw.sql}. Each raises a readable exception, which the application shows to the user unchanged.
+
+{\small
+\begin{longtable}{L{4.1cm} L{3.4cm} L{7.5cm}}
+\caption{Triggers}\label{tab:triggers}\\
+\toprule
+\textbf{Trigger} & \textbf{When} & \textbf{Purpose}\\
+\midrule\endfirsthead
+\toprule
+\textbf{Trigger} & \textbf{When} & \textbf{Purpose}\\
+\midrule\endhead
+\code{trg_roster_limit} & BEFORE INSERT or UPDATE OF team\_id on player & An entry never exceeds its discipline's size (1, 2, 6, squads); the entry row is locked so two users cannot both take the last place (Q12) \\
+\code{trg_validate_match} & BEFORE INSERT or UPDATE of the scheduling columns on match & All scheduling rules: new matches start as scheduled; both entries registered; inside the tournament dates; court exists and is free; one match per entry per day; rest period; round-robin pairs once; knockout losers eliminated and one match per round (Q8, Q9, Q14) \\
+\code{trg_a_lock_completed_match} & BEFORE UPDATE or DELETE on match & A completed result is final (Q16) \\
+\code{trg_update_standings} & AFTER UPDATE OF status on match, when it becomes completed & Adds the result to both entries' played, won, drawn, lost and points using the discipline's points rules \\
+\code{trg_validate_match_stat} & BEFORE INSERT or UPDATE on match\_stat & Statistics only for completed matches and only for players of the two entries \\
+\bottomrule
+\end{longtable}
+}
+
+\paragraph{Roster limit and concurrency.} The trigger reads the discipline's \code{max_roster} with \code{FOR UPDATE OF t}, which locks the entry's row. Two transactions adding the last player to the same entry therefore run one after the other, and the second one sees the first one's insert. It also fires when a player is moved to another entry, so an \code{UPDATE} cannot bypass the limit.
+\begin{lstlisting}
+SELECT s.max_roster INTO v_max
+FROM team t JOIN sport s ON s.sport_id = t.sport_id
+WHERE t.team_id = NEW.team_id
+FOR UPDATE OF t;                       -- serialises concurrent inserts
+
+SELECT COUNT(*) INTO v_count FROM player
+WHERE team_id = NEW.team_id AND player_id <> NEW.player_id;
+
+IF v_count >= v_max THEN
+    RAISE EXCEPTION 'Entry full: this entry already has the maximum of % player(s)', v_max;
+END IF;
+\end{lstlisting}
+
+\paragraph{Scheduling rules.} \code{trg_validate_match} holds every rule from the coach's answer to Q14. The court-clash check compares time intervals, using \emph{each} match's own discipline length, so a 90-minute singles match and a 180-minute team tie on the same court are both handled correctly:
+\begin{lstlisting}
+IF EXISTS (
+    SELECT 1 FROM match m
+    JOIN tournament t2 ON t2.tournament_id = m.tournament_id
+    JOIN sport s2      ON s2.sport_id = t2.sport_id
+    WHERE m.venue_id = NEW.venue_id AND m.court_no = NEW.court_no
+      AND m.status <> 'cancelled'
+      AND m.match_id IS DISTINCT FROM NEW.match_id
+      AND m.match_datetime < NEW.match_datetime + make_interval(mins => v_duration)
+      AND NEW.match_datetime < m.match_datetime + make_interval(mins => s2.match_duration_minutes)
+) THEN
+    RAISE EXCEPTION 'Court % at this venue is already booked at that time', NEW.court_no;
+END IF;
+\end{lstlisting}
+The rest rule blocks each match's entries for twice its length (play plus recovery), across all tournaments. In a knockout, an entry that has lost a completed match cannot be scheduled again, and an entry plays only once per round. The trigger fires on insert and on reschedule, so moving a match is checked as strictly as creating one.
+
+\paragraph{Completed results are final.} Triggers on the same event fire in alphabetical order, so the \code{trg_a_} prefix makes the lock run before any other \code{UPDATE} trigger on \code{match}. On \code{DELETE} the function must return \code{OLD}: \code{NEW} is NULL in a delete trigger, and returning it would silently cancel every delete.
+\begin{lstlisting}
+IF OLD.status = 'completed' THEN
+    RAISE EXCEPTION 'A completed match cannot be modified or deleted';
+END IF;
+IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+END IF;
+RETURN NEW;
+\end{lstlisting}
+
+\paragraph{Standings.} \code{trg_update_standings} is an \textbf{AFTER} trigger because it changes another table, and it fires only on the transition into completed:
+\begin{lstlisting}
+CREATE TRIGGER trg_update_standings
+AFTER UPDATE OF status ON match
+FOR EACH ROW
+WHEN (OLD.status <> 'completed' AND NEW.status = 'completed')
+EXECUTE FUNCTION fn_update_standings();
+\end{lstlisting}
+It reads the discipline's points for a win, draw and loss from \code{sport}, so football (3--1--0) and tennis (2--0--0) need no special code.
+
+\subsection{Seeding and the knockout draw}
+Two procedures turn the coach's answers to Q5, Q7 and Q11 into database logic, so the draw no longer depends on the organiser's experience.
+
+\paragraph{\texttt{sp\_seed\_entries(tournament)}.} Seeds every entry of an upcoming tournament by the best ranking among its players, with unranked entries last. It clears the old seeds first, so re-seeding never collides with \code{UNIQUE (tournament_id, seed)}.
+\begin{lstlisting}
+UPDATE tournament_team tt
+SET seed = r.seed
+FROM (SELECT tt2.team_id,
+             ROW_NUMBER() OVER (ORDER BY MIN(p.ranking) NULLS LAST, tt2.team_id) AS seed
+      FROM tournament_team tt2
+      LEFT JOIN player p ON p.team_id = tt2.team_id
+      WHERE tt2.tournament_id = p_tournament_id
+      GROUP BY tt2.team_id) r
+WHERE tt.tournament_id = p_tournament_id AND tt.team_id = r.team_id;
+\end{lstlisting}
+
+\paragraph{\texttt{sp\_make\_knockout\_draw(tournament, venue, start)}.} Accepts only an upcoming knockout with no existing draw and 4, 8, 16\ldots{} entries; otherwise it tells the organiser to use round robin (Q9). It seeds the entries, then pairs seed 1 v last, seed 2 v second-last, and so on, filling the venue's courts first and then the next time slot. Every match is created through \code{sp_schedule_match}, so the draw is itself checked by \code{trg_validate_match}.
+\begin{lstlisting}
+IF v_entries < 4 OR (v_entries & (v_entries - 1)) <> 0 THEN      -- not a power of two
+    RAISE EXCEPTION 'A knockout draw needs 4, 8, 16 ... entries (this one has %); use round robin instead', v_entries;
+END IF;
+CALL sp_seed_entries(p_tournament_id);
+FOR i IN 1 .. v_entries / 2 LOOP
+    -- home = seed i, away = seed (entries + 1 - i)
+    CALL sp_schedule_match(p_tournament_id, p_venue_id, v_home, v_away,
+                           p_start + make_interval(mins => ((i - 1) / v_courts) * v_duration),
+                           (i - 1) % v_courts + 1,      -- court
+                           1);                          -- round 1
+END LOOP;
+\end{lstlisting}

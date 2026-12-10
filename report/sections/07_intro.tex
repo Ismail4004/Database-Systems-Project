@@ -1,0 +1,24 @@
+% 7. Screen-by-screen functionality: introduction (owner: A)
+\section{Screen-by-Screen Functionality and SQL Queries}\label{sec:screens}
+
+The application has nine screens. For each one this section gives its purpose and user actions, how users reach it and where it leads, the SQL it runs, and the CRUD operations it performs. All queries are parameterized (\texttt{\$1}, \texttt{\$2}, \ldots) and are taken from the route files \code{server/routes/a.js}, \code{b.js} and \code{c.js}. Screenshots were taken from the running application on the sample data; the red boxes show the database rejecting an action.
+
+\begin{table}[H]\centering
+\caption{Screens, owners and users}\label{tab:screens}
+{\small
+\begin{tabular}{lL{6.6cm}lc}
+\toprule
+\textbf{Screen} & \textbf{Purpose} & \textbf{Users} & \textbf{Owner}\\
+\midrule
+S1 Role select & Start as admin or as an entry contact & All & C \\
+S2 Dashboard & Upcoming fixtures, latest results, totals & All & C \\
+S3 Venues & Venues, courts and surfaces & Admin & A \\
+S4 Entries & Teams, doubles pairs and singles players & Admin, contact & A \\
+S5 Roster & Players and rankings of an entry & Admin, contact & A \\
+S6 Tournaments & Create, edit, register, points table or bracket, complete & Admin, contact & C \\
+S7 Fixtures and draw & Seed, draw, schedule, reschedule, cancel & Admin & B \\
+S8 Record result & Score, umpire and statistics in one transaction & Admin & B \\
+S9 Leaderboards & Top performers per statistic & All & C \\
+\bottomrule
+\end{tabular}}
+\end{table}

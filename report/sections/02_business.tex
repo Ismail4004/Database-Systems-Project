@@ -1,0 +1,97 @@
+% 2. Business scenario and research (owner: C)
+\section{Business Scenario and Research}
+
+\subsection{Business domain}
+The domain is \textbf{sports tournament organisation} for clubs, universities and local associations in Karachi. An organiser runs competitions in several disciplines (football, cricket, basketball and tennis), books venues and courts, registers entries, makes draws and fixtures, records results and publishes standings and statistics. Everything happens as many small transactions against shared data, so it is a natural OLTP system.
+
+\subsection{Problem addressed}
+Our interviewee, the IBA tennis coach, told us that roughly half of tournament work is still manual. Local and smaller ranking tournaments are run entirely by hand, while national events use Excel and electronically generated draws (Q6--Q7). The quality of a draw depends on the organiser's experience (Q5), and scheduling rules such as ``one match per day'' or ``rest as long as the previous match'' (Q14) are applied from memory. Errors are easy to make and hard to notice: a court booked twice, a player scheduled after being knocked out, prize money that exceeds the sponsorship budget.
+
+\subsection{Purpose and significance}
+The system keeps entries, rankings, draws, schedules and results in one PostgreSQL database that \textbf{enforces the organiser's rules automatically}, through constraints, triggers and stored procedures. Because every rule lives in the database, any client (our web app, pgAdmin or a future mobile app) is held to the same rules.
+
+The coach finds the current process workable (Q17, Q19) but expects tournament management to move to software (Q18). The system's significance is therefore \emph{consistency and reliability}: draws that follow rankings regardless of who organises, schedules that cannot break the rest rules, and results that cannot be silently changed. It does not claim to fix a broken process.
+
+\subsection{Interview findings}
+We interviewed \textbf{\coach, the tennis coach at IBA}, a Level~2 certified coach who has represented Pakistan in about 20 countries, runs his own academy and organises local, national and ranking tournaments with links to the Pakistan Tennis Federation (Q1--Q3). The interview lasted 7~minutes 38~seconds and followed 20 questions on how a tournament is organised. The main findings:
+
+\begin{itemize}
+  \item \textbf{Budget first.} Organising starts from a fixed sponsorship budget that must cover court rental, officials, balls, trophies and prize money (Q4).
+  \item \textbf{Formats.} Tennis has singles, doubles and team competitions. Knockout is preferred, and round robin is used when there are too few entries for a proper draw; the decision depends on the number of entries, not the category (Q8--Q10).
+  \item \textbf{Draws follow rankings.} Draws are prepared from formal rankings, not from the organiser's familiarity with players (Q11). Doubles pairs form themselves; the organiser only makes the draw (Q12).
+  \item \textbf{Courts.} Courts are synthetic, clay or grass, and the surface changes play (Q13). Court rental is one of the main costs (Q4).
+  \item \textbf{Scheduling.} A player normally plays one match per day in an event, because matches run to three or five sets. A player in two events gets a recovery period about as long as the previous match (Q14).
+  \item \textbf{Results.} Umpires record every score on a score sheet (Q15), and disputes are rare (Q16).
+\end{itemize}
+
+\subsection{How the interview shaped the system}
+Table~\ref{tab:interview} lists each finding with the design decision it led to and the database object that implements it. Before the interview, the Milestone~1 design covered only team sports with a single court per venue; tennis, formats, rankings, seeding, draws, courts, rest periods and umpires all came from the interview.
+
+{\small
+\begin{longtable}{L{4.6cm} L{5.0cm} L{5.4cm}}
+\caption{Interview findings and the design decisions they produced}\label{tab:interview}\\
+\toprule
+\textbf{What the coach said} & \textbf{Design decision} & \textbf{Where in the database}\\
+\midrule\endfirsthead
+\toprule
+\textbf{What the coach said} & \textbf{Design decision} & \textbf{Where in the database}\\
+\midrule\endhead
+Singles, doubles and team competitions (Q8); he is taking a university team to a competition (Q2) & Three tennis disciplines; an entry is 1 player, a pair or a squad & \code{sport} rows Tennis Singles, Doubles, Team (\code{max_roster} 1, 2, 6) \\
+Players choose their own doubles partners (Q12) & A pair registers as one entry & \code{trg_roster_limit}, \code{sp_register_team} \\
+Knockout preferred; round robin when entries are too few (Q8--Q10) & Each tournament has a format; a knockout draw needs 4, 8, 16\ldots{} entries & \code{tournament.format}, \code{sp_make_knockout_draw} \\
+Winners advance in a knockout (Q8) & Losers cannot be scheduled again; one match per round; no draws & \code{trg_validate_match}, \code{sp_record_result} \\
+Draws follow rankings (Q11) & Player rankings; seeding; seed 1 v last in round 1 & \code{player.ranking}, \code{tournament_team.seed}, \code{sp_seed_entries} \\
+Draw quality depends on experience (Q5) & The database generates the draw & \code{sp_make_knockout_draw} \\
+One match per day; 3 or 5 sets; recovery about the length of the previous match (Q14) & One match per entry per day; rest equal to match length; duration per discipline & \code{trg_validate_match}, \code{sport.match_duration_minutes} \\
+Synthetic, clay and grass courts (Q13) & Each venue records its surface & \code{venue.surface} \\
+Court rental is a major cost (Q4) & Venues have several courts, booked per court & \code{venue.courts}, \code{match.court_no} \\
+Umpires record the score (Q15) & Every result names its umpire; score stored as sets or rubbers won & \code{match.umpire_name}, \code{sport.score_unit} \\
+Disputes are rare (Q16) & A completed result is final & \code{trg_a_lock_completed_match} \\
+Fixed sponsorship budget covers prize money (Q4) & Budget and prize money per tournament, prize $\le$ budget & \code{CHECK chk_prize_within_budget} \\
+\bottomrule
+\end{longtable}
+}
+
+Some points were deliberately left out because they would need a ninth table or are outside the workflow: itemised expenses, point-by-point score sheets, byes for draws that are not a power of two (the coach's own answer is to use round robin, Q9), surface per court, and gender categories (Q10 says the format depends on numbers, not category).
+
+\subsection{Comparison with existing applications}
+We reviewed three applications that organisers in our domain use or could use.
+
+\paragraph{Challonge (challonge.com).} A web bracket generator.
+\textit{Features:} single and double elimination, round robin and Swiss brackets; participants can report scores; brackets can be embedded on websites.
+\textit{Strengths:} very quick to set up, free for basic use, clear bracket display.
+\textit{Limitations:} sport-agnostic, so it knows nothing about squads, roster sizes, venues, courts, rest periods or sport-specific scoring; seeding is manual; there are no per-player statistics.
+
+\paragraph{CricHeroes.} A mobile app widely used for local cricket in South Asia.
+\textit{Features:} ball-by-ball live scoring, team and player profiles, tournaments with points tables, detailed player statistics and leaderboards.
+\textit{Strengths:} rich statistics, live updates for followers, strong community.
+\textit{Limitations:} cricket only, so it cannot run a tennis or multi-sport event; it has no court-level venue scheduling and no ranking-based knockout draw.
+
+\paragraph{TournamentSoftware.com.} Professional software used by racket-sport federations.
+\textit{Features:} online entries, seeding from rankings, draw generation, court planning, live results.
+\textit{Strengths:} built for tennis and badminton, handles large federation events and rankings.
+\textit{Limitations:} licensed and complex, aimed at federations rather than a university coach running a local event; much more than a small organiser needs.
+
+\paragraph{Summary.}
+Table~\ref{tab:compare} compares the three with our system. Our system combines a multi-sport model with the tennis rules the coach described, while staying small enough for local and university tournaments.
+
+{\small
+\begin{table}[H]\centering
+\caption{Feature comparison}\label{tab:compare}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Feature} & \textbf{Challonge} & \textbf{CricHeroes} & \textbf{TournamentSoftware} & \textbf{Our system}\\
+\midrule
+Several sports & yes & no (cricket) & racket sports & yes \\
+Tennis singles, doubles, team & partly & no & yes & yes \\
+Ranking-based seeding and draw & manual & no & yes & yes \\
+Court-level scheduling and clashes & no & no & yes & yes \\
+Rest period and one match per day & no & no & partly & yes \\
+Squads with roster limits & no & yes & yes & yes \\
+Player statistics and leaderboards & no & yes & partly & yes \\
+Budget and prize money & no & no & no & yes \\
+Cost and complexity & low & low & high & low \\
+\bottomrule
+\end{tabular}
+\end{table}
+}

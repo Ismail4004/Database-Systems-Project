@@ -1,0 +1,92 @@
+% =====================================================================
+% CS 341 Database Systems | Multi-Sport Tournament Management System
+% Final report. Compile with pdfLaTeX (Overleaf: upload the whole report/
+% folder, set main.tex as the main document, compiler pdfLaTeX).
+%
+% Each section lives in sections/ and is written by its owner. A section
+% that doesn't exist yet is skipped, so the document always compiles.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.15em, topsep=0.3em}
+\renewcommand{\arraystretch}{1.2}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% inline code: underscores and other symbols print as typed
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+% the interviewee's name, in one place (confirm the spelling before submitting)
+\newcommand{\coach}{Imad}
+% a screenshot that never runs off the page
+\newcommand{\shot}[2]{%
+  \begin{figure}[H]\centering
+  \includegraphics[width=0.92\linewidth,height=0.48\textheight,keepaspectratio]{#1}
+  \caption{#2}\end{figure}}
+
+\lstdefinestyle{sql}{
+  language=SQL, basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!55!black}\bfseries, commentstyle=\color{gray}\itshape,
+  stringstyle=\color{red!45!black}, frame=single, framerule=0.3pt,
+  rulecolor=\color{gray!60}, backgroundcolor=\color{gray!6},
+  breaklines=true, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, upquote=true, aboveskip=0.6em, belowskip=0.6em,
+  morekeywords={RETURNING,RAISE,EXCEPTION,LANGUAGE,PROCEDURE,CALL,TRIGGER,EACH,
+    ROW,EXECUTE,FUNCTION,BEFORE,AFTER,IF,THEN,ELSIF,LOOP,DECLARE,RETURN,NEW,OLD,
+    LATERAL,OVER,PARTITION,RANK,FOR,SERIAL,BOOLEAN,REFERENCES,CASCADE,RESTRICT,
+    CONSTRAINT,CHECK,UNIQUE,EXISTS,FOUND,WHEN,VIEW,plpgsql}
+}
+\lstdefinestyle{code}{
+  language={}, basicstyle=\ttfamily\footnotesize, frame=single, framerule=0.3pt,
+  rulecolor=\color{gray!60}, backgroundcolor=\color{gray!6}, breaklines=true,
+  columns=fullflexible, keepspaces=true, showstringspaces=false, upquote=true
+}
+\lstset{style=sql}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small CS 341 Database Systems}
+\rhead{\small Multi-Sport Tournament Management System}
+\cfoot{\thepage}
+
+\begin{document}
+
+\InputIfFileExists{sections/01_title.tex}{}{}
+
+\tableofcontents
+\listoffigures
+\newpage
+
+\InputIfFileExists{sections/02_business.tex}{}{}
+\InputIfFileExists{sections/03_rules_use_cases.tex}{}{}
+\InputIfFileExists{sections/04_data_model.tex}{}{}
+\InputIfFileExists{sections/05a_schema.tex}{}{}
+\InputIfFileExists{sections/05b_triggers.tex}{}{}
+\InputIfFileExists{sections/05c_procedures_views.tex}{}{}
+\InputIfFileExists{sections/06a_app_design.tex}{}{}
+\InputIfFileExists{sections/06b_wireframes.tex}{}{}
+\InputIfFileExists{sections/07a_screens_A.tex}{}{}
+\InputIfFileExists{sections/07b_screens_B.tex}{}{}
+\InputIfFileExists{sections/07c_screens_C.tex}{}{}
+\InputIfFileExists{sections/08_contributions.tex}{}{}
+
+\end{document}

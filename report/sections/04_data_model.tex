@@ -1,0 +1,59 @@
+% 4. Data modeling (owner: A)
+\section{Data Modeling}
+
+\subsection{Entities and attributes}
+The model has six strong entities and two associative entities, so eight tables, within the brief's limit of 6--8.
+
+{\small
+\begin{longtable}{L{3.0cm} L{6.3cm} L{5.7cm}}
+\caption{Entities}\label{tab:entities}\\
+\toprule
+\textbf{Entity} & \textbf{Meaning} & \textbf{Main attributes}\\
+\midrule\endfirsthead
+\toprule
+\textbf{Entity} & \textbf{Meaning} & \textbf{Main attributes}\\
+\midrule\endhead
+Sport (discipline) & A competition type and its rules: Football, Cricket, Basketball, and Tennis Singles, Doubles and Team (Q8) & max\_roster, points for a win, draw and loss, allows\_draw, match\_duration\_minutes, score\_unit \\
+Venue & A ground, arena or tennis centre & name, city, capacity, courts, surface (Q13) \\
+Team (entry) & Whatever enters a tournament: a club, a squad, a doubles pair or a single player & name, city, contact name and email \\
+Player & A person on one entry's roster & name, dob, position, jersey\_no (optional), ranking (Q11) \\
+Tournament & One competition in one discipline & dates, status, format, sponsorship budget, prize money (Q4) \\
+Match & One fixture between two entries on one court & date and time, court, round, scores, umpire (Q15), status \\
+Tournament\_Team (associative) & An entry's registration in a tournament, with its standings & seed, played, won, drawn, lost, points \\
+Match\_Stat (associative) & One figure for one player in one match & stat\_type, stat\_value \\
+\bottomrule
+\end{longtable}
+}
+
+\paragraph{Why tennis needs no new tables.}
+Singles, doubles and team events are three rows in \code{sport}, with maximum entry sizes of 1, 2 and 6. A doubles pair that the players formed themselves (Q12) is one \code{team} row with exactly two players. The roster trigger enforces ``one player'' or ``a pair'', and the same-discipline check stops a pair from entering a singles draw.
+
+\subsection{Relationships, cardinality and participation}
+{\small
+\begin{longtable}{L{5.0cm} L{3.0cm} L{7.0cm}}
+\caption{Relationships}\label{tab:relationships}\\
+\toprule
+\textbf{Relationship} & \textbf{Cardinality} & \textbf{Participation}\\
+\midrule\endfirsthead
+\toprule
+\textbf{Relationship} & \textbf{Cardinality} & \textbf{Participation}\\
+\midrule\endhead
+Sport \emph{has} Entry & 1 : N & An entry belongs to exactly one sport (total); a sport may have no entries yet (partial) \\
+Sport \emph{is played in} Tournament & 1 : N & A tournament has exactly one sport (total); a sport may have no tournaments (partial) \\
+Entry \emph{has} Player & 1 : N & A player belongs to exactly one entry (total); an entry may be empty while it is set up (partial); the maximum is \code{sport.max_roster} \\
+Entry \emph{registers in} Tournament & M : N, resolved by Tournament\_Team & Partial on both sides \\
+Tournament \emph{contains} Match & 1 : N & A match belongs to exactly one tournament (total) \\
+Venue \emph{hosts} Match & 1 : N & A match is at exactly one venue (total) \\
+Entry \emph{plays home / away in} Match & 1 : N (two relationships) & A match has exactly one home and one away entry, and they differ \\
+Player \emph{records} Stat \emph{in} Match & M : N, resolved by Match\_Stat & Partial on both sides \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection{ER diagram (Crow's Foot)}
+Figure~\ref{fig:erd} shows the model in Crow's Foot notation: a double bar means ``exactly one'' (mandatory) and a circle with a crow's foot means ``zero or many''. PK, FK and UK mark primary, foreign and unique keys.
+
+\begin{figure}[H]\centering
+\includegraphics[height=0.78\textheight,keepaspectratio]{erd.png}
+\caption{ER diagram in Crow's Foot notation}\label{fig:erd}
+\end{figure}

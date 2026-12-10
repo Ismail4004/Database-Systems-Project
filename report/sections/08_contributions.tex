@@ -1,0 +1,55 @@
+% 8. Team contributions and appendices (all members)
+\section{Team Contributions}
+The work was divided so that every member owns part of the database, the screens that use it, and the report sections that describe it. Each member committed their own work to the shared GitHub repository.
+
+{\small
+\begin{longtable}{L{2.9cm} L{4.0cm} L{4.0cm} L{4.1cm}}
+\caption{Responsibilities and completed work}\label{tab:contrib}\\
+\toprule
+\textbf{Member} & \textbf{Database} & \textbf{Application} & \textbf{Report and submission}\\
+\midrule\endfirsthead
+\toprule
+\textbf{Member} & \textbf{Database} & \textbf{Application} & \textbf{Report and submission}\\
+\midrule\endhead
+\textbf{Omer Qazi} (30517) &
+All 8 tables, 37 CHECK constraints, keys and indexes (\code{01_schema.sql}); simulated sample data (\code{05_sample_data.sql}); the test harness and the constraint tests; one-command setup scripts &
+S3 Venues, S4 Entries, S5 Roster and their API routes &
+Sections 4 and 5.1--5.5 (data model, ERD, schema, normalization, sample data, testing); combined SQL script \\
+\addlinespace
+\textbf{Junaid Ahmed} (30715) &
+The 5 triggers, \code{sp_seed_entries} and \code{sp_make_knockout_draw} (\code{02_triggers_and_draw.sql}) and their tests &
+Express and React skeleton, database connection, transaction helper, error handling; S7 Fixtures and draw, S8 Record result &
+Sections 5.6--5.7 and 6.1--6.3 (triggers, draw, framework, connectivity, flow diagram); demo video \\
+\addlinespace
+\textbf{Muhammad Ismail} (31689) &
+The 5 procedures (\code{03_procedures.sql}), the 3 views (\code{04_views.sql}) and their tests &
+S1 Role select, S2 Dashboard, S6 Tournaments, S9 Leaderboards &
+Interview with the coach; sections 1--3, 5.8--5.9 and 6.4 (business scenario, app comparison, rules, use cases, procedures, views, wireframes) \\
+\bottomrule
+\end{longtable}
+}
+
+All three members wrote the report section for their own screens (section~\ref{sec:screens}) and reviewed the whole report.
+
+\appendix
+\section{Test results}\label{app:tests}
+Output of \code{sql/06_tests.sql} on a fresh build (\code{setup.bat}). Each line is one check: an action that must be accepted, or one that must be rejected with a specific SQLSTATE. Everything runs inside a transaction that is rolled back. Result: \textbf{87 passed, 0 failed}.
+
+\lstinputlisting[style=code, basicstyle=\ttfamily\scriptsize]{test_results.txt}
+
+\section{How to run the system}
+\begin{enumerate}
+\item Install PostgreSQL 18 and Node.js 22.
+\item Build the database: run \code{setup.bat} (Windows) or \code{./setup.sh} (macOS/Linux) and enter the \code{postgres} password. This recreates \code{tournament_db}, loads the sample data and prints the test results. Alternatively, run \code{sports_management.sql} in pgAdmin's query tool on an empty database.
+\item Copy \code{server/.env.example} to \code{server/.env} and set \code{PGPASSWORD}.
+\item From the project folder run \code{npm install} and then \code{npm run dev}, and open \code{http://localhost:5173}.
+\end{enumerate}
+
+\section{Submission contents}
+\begin{itemize}
+\item \code{sports_management.sql}: the complete database script (schema, triggers, procedures, views, sample data).
+\item Proof of interview: video recording.
+\item Code ZIP: \code{sql/}, \code{server/}, \code{client/}, \code{README.md}, setup scripts and \code{.env.example}, without \code{node_modules} or \code{.env}.
+\item This report (PDF).
+\item \code{demo_video.webm}: a 2.5-minute demonstration of the main user flow.
+\end{itemize}

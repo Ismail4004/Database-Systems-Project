@@ -1,0 +1,53 @@
+% 6.1-6.3 Framework, connectivity and flow (owner: B)
+\section{Application Design and Flow}
+
+\subsection{Development framework}
+The application is a three-tier web app, deliberately kept thin because every business rule lives in the database:
+\begin{itemize}
+\item \textbf{Front end:} React 18 with Vite and React Router, styled with the classless Pico.css stylesheet. Nine screens (S1--S9).
+\item \textbf{Back end:} Node.js with Express, exposing a small JSON API under \code{/api}. The routes are split into one file per team member (\code{routes/a.js}, \code{b.js}, \code{c.js}).
+\item \textbf{Database:} PostgreSQL 18 (\code{tournament_db}), reached through the \code{pg} (node-postgres) driver.
+\end{itemize}
+One command, \code{npm run dev}, starts the API on port 3001 and the React app on port 5173; Vite forwards \code{/api} requests to the API, so the browser talks to a single address.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{architecture.png}
+\caption{Architecture: browser, Express API and PostgreSQL}\label{fig:arch}
+\end{figure}
+
+\subsection{Connecting to PostgreSQL}
+\paragraph{Connection pool.} \code{server/db.js} creates one \code{pg.Pool}. The connection settings (\code{PGHOST}, \code{PGPORT}, \code{PGDATABASE}, \code{PGUSER}, \code{PGPASSWORD}) are read from \code{server/.env}, which is git-ignored; only a \code{.env.example} without the password is committed.
+
+\paragraph{Parameterized queries.} Every query passes user input as parameters (\texttt{\$1}, \texttt{\$2}, \ldots). The driver sends the values separately from the SQL text, so input can never change the statement, which prevents SQL injection. Procedures are invoked with \code{CALL}:
+\begin{lstlisting}[style=code]
+router.post('/tournaments/:id/register', async (req, res, next) => {
+  try {
+    await pool.query('CALL sp_register_team($1, $2)', [req.params.id, req.body.team_id]);
+    res.status(201).json({ ok: true });
+  } catch (err) { next(err); }          // the database's message goes to the screen
+});
+\end{lstlisting}
+
+\paragraph{Transactions.} Recording a result writes the score and several statistic rows. \code{withTransaction} runs them on one connection between \code{BEGIN} and \code{COMMIT}; if any statement fails (a statistic for the wrong player, a level score in tennis) everything is rolled back, so a result is never saved without its statistics or the other way round.
+\begin{lstlisting}[style=code]
+await withTransaction(async (client) => {
+  await client.query('CALL sp_record_result($1, $2, $3, $4)',
+                     [matchId, home_score, away_score, umpire]);
+  for (const s of stats) {
+    await client.query('INSERT INTO match_stat (match_id, player_id, stat_type, stat_value) ' +
+                       'VALUES ($1, $2, $3, $4)', [matchId, s.player_id, s.stat_type, s.stat_value]);
+  }
+});   // BEGIN ... COMMIT, or ROLLBACK on any error
+\end{lstlisting}
+
+\paragraph{Errors.} An Express error handler turns any PostgreSQL error into HTTP 400 with the database's message. Messages written in our triggers and procedures (\code{RAISE EXCEPTION}) pass through unchanged; constraint violations get a short lead-in naming the constraint (for example ``Value not allowed by rule chk\_prize\_within\_budget''). Every screen shows the message in a red ``Rejected by the database'' box next to the action that caused it. This is how the database's business rules become visible in the UI.
+
+\paragraph{Roles.} The start screen stores the chosen role (admin, or the contact of one entry) in the browser. Admin-only screens are hidden from contacts, and a contact can edit only their own entry and roster. There is no password or user table, by design (section~3.2).
+
+\subsection{User flow}
+Figure~\ref{fig:flow} shows the two main journeys. The admin sets up venues and tournaments, makes the draw and schedules fixtures, records results, and sees the standings and leaderboards update. An entry contact maintains their entry and roster and registers it for tournaments.
+
+\begin{figure}[H]\centering
+\includegraphics[height=0.62\textheight,keepaspectratio]{flow.png}
+\caption{Main user journeys between the screens}\label{fig:flow}
+\end{figure}

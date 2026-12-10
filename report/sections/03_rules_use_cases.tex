@@ -1,0 +1,80 @@
+% 3. Business rules and use cases (owner: C)
+\section{Business Rules and Use Cases}
+
+\subsection{Business rules}
+Table~\ref{tab:rules} lists the rules that govern the system. Every rule names the database object that enforces it, so no client can bypass it. Rules taken from the interview cite their question; ``M1'' marks rules carried over from Milestone~1.
+
+{\small
+\begin{longtable}{L{0.7cm} L{7.4cm} L{1.2cm} L{5.6cm}}
+\caption{Business rules and where each is enforced}\label{tab:rules}\\
+\toprule
+\textbf{\#} & \textbf{Rule} & \textbf{Source} & \textbf{Enforced by}\\
+\midrule\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Rule} & \textbf{Source} & \textbf{Enforced by}\\
+\midrule\endhead
+R1 & An entry (team, doubles pair or singles player) belongs to one discipline; names are unique within it & Q8 & FK \code{team.sport_id}, \code{UNIQUE(sport_id, name)} \\
+R2 & An entry cannot exceed its discipline's size: singles 1, doubles 2, tennis team 6, squads as set & Q8, Q12 & \code{trg_roster_limit} (with a row lock) \\
+R3 & Jersey numbers, when used, are 0--99 and unique within an entry & M1 & \code{CHECK}, \code{UNIQUE(team_id, jersey_no)} \\
+R4 & An entry registers only for a tournament of its own discipline, and only while it is upcoming & M1 & \code{sp_register_team} \\
+R5 & An entry withdraws only before the start, and only with no active fixtures & -- & \code{sp_withdraw_team} \\
+R6 & A tournament is a knockout or a round robin; a knockout draw needs 4, 8, 16\ldots{} entries, otherwise round robin is used & Q8--Q10 & \code{tournament.format}, \code{sp_make_knockout_draw} \\
+R7 & Draws follow rankings: entries are seeded by their best-ranked player; round 1 pairs seed 1 v last, 2 v second-last & Q11, Q7 & \code{sp_seed_entries}, \code{sp_make_knockout_draw} \\
+R8 & In a knockout a loser is eliminated, and each entry plays once per round & Q8 & \code{trg_validate_match} \\
+R9 & In a round robin each pair of entries meets once & Q9 & \code{trg_validate_match} \\
+R10 & A match is between two different registered entries, inside the tournament's dates & M1 & \code{CHECK}, \code{trg_validate_match} \\
+R11 & A court never hosts two overlapping matches; match length is per discipline & Q14 & \code{trg_validate_match} \\
+R12 & An entry plays at most one match per day in a tournament, and rests at least as long as its previous match before playing elsewhere & Q14 & \code{trg_validate_match} \\
+R13 & No draws in tennis or basketball, or in any knockout & Q8 & \code{sp_record_result}, \code{sport.allows_draw} \\
+R14 & Every result is recorded with the umpire who scored it & Q15 & \code{CHECK chk_completed_has_result} \\
+R15 & Recording a result updates both entries' standings automatically & M1 & \code{trg_update_standings} \\
+R16 & A completed result is final: it cannot be edited or deleted & Q16 & \code{trg_a_lock_completed_match} \\
+R17 & Prize money must fit within the sponsorship budget & Q4 & \code{CHECK chk_prize_within_budget} \\
+R18 & Statistics only for completed matches, only for players in them, only of known types & M1 & \code{trg_validate_match_stat}, \code{CHECK} \\
+R19 & Lifecycle: upcoming $\rightarrow$ ongoing (first result) $\rightarrow$ completed (nothing left to play), or cancelled & M1 & \code{CHECK(status)}, procedures \\
+R20 & Venues, entries and players with history cannot be deleted & -- & FK \code{ON DELETE RESTRICT} \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection{User classes}
+\begin{itemize}
+  \item \textbf{Admin (organiser).} The coach acting as organiser, or IBA sports staff. Manages venues, entries, tournaments, seeding and the draw, fixtures and results.
+  \item \textbf{Entry contact.} A team manager, one partner of a doubles pair, or a singles player. Maintains their own entry and roster (including rankings), and registers or withdraws the entry.
+  \item \textbf{Viewer.} Either role, looking at points tables, brackets, fixtures and leaderboards.
+\end{itemize}
+
+There is deliberately \textbf{no login page}: the user picks a role on the start screen (S1). Accounts and passwords would need a ninth table, and the course brief does not require authentication. This is listed as a limitation.
+
+\subsection{Main tasks per user}
+\begin{description}
+  \item[Admin:] manage venues, courts and surfaces; create, edit, cancel and complete tournaments (format, dates, budget, prize money); register and withdraw entries; seed entries and make the knockout draw; schedule, reschedule and cancel fixtures; record results with the umpire and player statistics; correct statistics.
+  \item[Entry contact:] edit their entry and its contact details; add, edit and remove players and their rankings; register or withdraw their entry; view fixtures, draws, standings and leaderboards.
+\end{description}
+
+\subsection{Use cases}
+Each use case shows the main flow and the alternate flows where it can fail. Every failure message comes straight from the database.
+
+\paragraph{UC-01 Register an entry} (entry contact or admin, screen S6).
+The user opens a tournament, picks an eligible entry and presses \emph{Register}; the system runs \code{CALL sp_register_team(tournament, entry)} and the entry appears with zeroed standings.
+\textit{Alternates:} different discipline; tournament not upcoming; entry already registered.
+
+\paragraph{UC-02 Seed and make the knockout draw} (admin, S7).
+The admin picks a venue and start time and presses \emph{Make the draw}; \code{sp_make_knockout_draw} seeds the entries by ranking and creates the round-1 matches across the venue's courts. The bracket on S6 shows round 1 with seeds.
+\textit{Alternates:} not an upcoming knockout; entry count not 4, 8, 16\ldots{} (``use round robin instead'', Q9); draw already made.
+
+\paragraph{UC-03 Schedule a match} (admin, S7).
+The admin picks two entries, a venue, a court, a round and a time; the system runs \code{CALL sp_schedule_match(...)}.
+\textit{Alternates:} unregistered entry; date outside the tournament; court busy; second match the same day; rest period not respected; round-robin pair meeting again; eliminated entry or second match in a round.
+
+\paragraph{UC-04 Record a result} (admin, S8).
+The admin enters both scores, the umpire and optional player statistics; one transaction runs \code{CALL sp_record_result(...)} and the statistic inserts. The standings update, and the tournament becomes ongoing if this was its first result.
+\textit{Alternates:} match not scheduled; level score where no draw is allowed; no umpire; statistic for a player outside the match. Any failure rolls the whole save back.
+
+\paragraph{UC-05 Manage a roster} (entry contact, S5).
+The user adds, edits or removes players and sets rankings.
+\textit{Alternates:} entry full (a third doubles partner, a seventh team player); duplicate jersey number; deleting a player who has statistics.
+
+\paragraph{UC-06 Complete a tournament} (admin, S6).
+The admin presses \emph{Mark completed}; \code{CALL sp_complete_tournament(id)} sets the status to completed.
+\textit{Alternates:} tournament not ongoing; scheduled matches remain.

@@ -1,0 +1,69 @@
+% 7. Screen S6 (owner: C)
+\subsection{S6 Tournaments and tournament detail}
+\textbf{Purpose and actions.} The list shows every tournament with its discipline, format, dates, status, number of entries, and prize money against budget. The admin creates tournaments and edits them while they are upcoming; a prize above the budget is rejected by \code{chk_prize_within_budget} (Q4).
+
+The detail page shows the tournament and its actions:
+\begin{itemize}
+\item \emph{register} an eligible entry (\code{sp_register_team}) or \emph{withdraw} one (\code{sp_withdraw_team}); a contact can do this only for their own entry;
+\item \emph{mark completed} (\code{sp_complete_tournament}), \emph{cancel} or \emph{delete} (blocked once results exist);
+\item the \textbf{points table} from \code{v_points_table} for a round robin, or the \textbf{bracket} by round with seeds for a knockout, with each winner in bold.
+\end{itemize}
+
+\textbf{Navigation.} From the \emph{Tournaments} link or a tournament name on S2; leads to S7 (\emph{Fixtures and draw}) and S9 (\emph{Leaderboard}).
+
+\textbf{SQL.}
+\begin{lstlisting}
+-- list (grouping by the primary key allows the other tournament columns)
+SELECT t.tournament_id, t.name, s.name AS discipline, t.format, t.start_date, t.end_date,
+       t.status, t.sponsorship_budget, t.prize_money, COUNT(tt.team_id) AS entries
+FROM tournament t
+JOIN sport s ON s.sport_id = t.sport_id
+LEFT JOIN tournament_team tt ON tt.tournament_id = t.tournament_id
+GROUP BY t.tournament_id, s.name
+ORDER BY t.start_date DESC;
+
+INSERT INTO tournament (sport_id, name, start_date, end_date, format, sponsorship_budget, prize_money)
+VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING tournament_id;     -- chk_prize_within_budget
+
+UPDATE tournament SET name = $2, start_date = $3, end_date = $4, format = $5,
+                      sponsorship_budget = $6, prize_money = $7
+WHERE tournament_id = $1 AND status = 'upcoming';                -- format fixed once started (Q9)
+
+UPDATE tournament SET status = 'cancelled'
+WHERE tournament_id = $1 AND status IN ('upcoming', 'ongoing');
+CALL sp_complete_tournament($1);
+DELETE FROM tournament WHERE tournament_id = $1;   -- blocked by the lock trigger once results exist
+
+-- points table (round robin)
+SELECT position, team_id, team, seed, played, won, drawn, lost, points
+FROM v_points_table WHERE tournament_id = $1 ORDER BY position, team;
+
+-- bracket (knockout), by round, with seeds
+SELECT m.round_no, m.match_id, h.name AS home_entry, th.seed AS home_seed, m.home_score,
+       m.away_score, a.name AS away_entry, ta.seed AS away_seed, m.status, m.match_datetime, m.court_no
+FROM match m
+JOIN team h             ON h.team_id = m.home_team_id
+JOIN team a             ON a.team_id = m.away_team_id
+JOIN tournament_team th ON th.tournament_id = m.tournament_id AND th.team_id = m.home_team_id
+JOIN tournament_team ta ON ta.tournament_id = m.tournament_id AND ta.team_id = m.away_team_id
+WHERE m.tournament_id = $1 AND m.status <> 'cancelled'
+ORDER BY m.round_no, m.match_id;
+
+-- entries that can still register: same discipline, not yet registered
+SELECT tm.team_id, tm.name
+FROM team tm JOIN tournament t ON t.sport_id = tm.sport_id
+WHERE t.tournament_id = $1
+  AND NOT EXISTS (SELECT 1 FROM tournament_team tt
+                  WHERE tt.tournament_id = $1 AND tt.team_id = tm.team_id)
+ORDER BY tm.name;
+
+CALL sp_register_team($1, $2);
+CALL sp_withdraw_team($1, $2);
+\end{lstlisting}
+
+\textbf{CRUD:} Create, Read, Update, Delete on \code{tournament}; Create and Delete on \code{tournament_team} through the procedures.
+
+\shot{s6_tournaments.png}{S6 Tournaments list with the create form}
+\shot{s6_points.png}{S6 detail of a round robin: the points table from v\_points\_table}
+\shot{s6_bracket.png}{S6 detail of a knockout: the bracket by round, with seeds}
+\shot{s6_register.png}{S6 detail of an upcoming knockout: register or withdraw entries before the draw}

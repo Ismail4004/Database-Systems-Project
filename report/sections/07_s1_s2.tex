@@ -1,0 +1,46 @@
+% 7. Screens S1-S2 (owner: C)
+\subsection{S1 Role select (start screen)}
+\textbf{Purpose and actions.} The user continues as the \emph{admin}, or picks their entry (grouped by discipline) and continues as its \emph{contact}. The choice is kept in the browser and can be changed at any time from the switcher in the navigation bar. There are no passwords and no user table, so the design stays at eight tables; this is a stated limitation.
+
+\textbf{Navigation.} Opened at \code{/start} or from \emph{Change} on the dashboard; leads to S2.
+
+\textbf{SQL.}
+\begin{lstlisting}
+SELECT t.team_id, t.name, s.name AS discipline, t.manager_name
+FROM team t JOIN sport s ON s.sport_id = t.sport_id
+ORDER BY s.name, t.name;
+\end{lstlisting}
+
+\textbf{CRUD:} Read (\code{team}, \code{sport}).
+
+\shot{s1_role.png}{S1 Role select}
+
+\subsection{S2 Dashboard}
+\textbf{Purpose and actions.} The home page. It shows four totals, the next five fixtures from \code{v_upcoming_fixtures} and the five latest results with their umpires. Tournament names link to S6.
+
+\textbf{Navigation.} Reached from S1 and the \emph{Dashboard} link; links to S6 (each tournament, \emph{All tournaments}) and S9.
+
+\textbf{SQL.}
+\begin{lstlisting}
+SELECT * FROM v_upcoming_fixtures ORDER BY match_datetime LIMIT 5;
+
+SELECT m.match_id, m.tournament_id, t.name AS tournament, h.name AS home_entry, m.home_score,
+       m.away_score, a.name AS away_entry, s.score_unit, m.umpire_name, m.match_datetime
+FROM match m
+JOIN tournament t ON t.tournament_id = m.tournament_id
+JOIN sport s      ON s.sport_id = t.sport_id
+JOIN team h       ON h.team_id = m.home_team_id
+JOIN team a       ON a.team_id = m.away_team_id
+WHERE m.status = 'completed'
+ORDER BY m.match_datetime DESC
+LIMIT 5;
+
+SELECT (SELECT COUNT(*) FROM tournament WHERE status IN ('upcoming', 'ongoing')) AS active_tournaments,
+       (SELECT COUNT(*) FROM team)   AS entries,
+       (SELECT COUNT(*) FROM player) AS players,
+       (SELECT COUNT(*) FROM match WHERE status = 'completed') AS results;
+\end{lstlisting}
+
+\textbf{CRUD:} Read.
+
+\shot{s2_dashboard.png}{S2 Dashboard}

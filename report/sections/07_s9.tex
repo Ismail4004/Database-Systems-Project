@@ -1,0 +1,43 @@
+% 7. Screen S9 and CRUD summary (owner: C)
+\subsection{S9 Leaderboards}
+\textbf{Purpose and actions.} The user chooses a tournament and one of the statistics recorded in it (goals, runs, aces \ldots); the screen shows the top ten players with their rank, entry and total. Ties share a rank.
+
+\textbf{Navigation.} From the \emph{Leaderboards} link, the dashboard (S2) or \emph{Leaderboard} on a tournament (S6).
+
+\textbf{SQL.}
+\begin{lstlisting}
+SELECT DISTINCT stat_type FROM v_top_performers WHERE tournament_id = $1 ORDER BY stat_type;
+
+SELECT RANK() OVER (ORDER BY total DESC) AS rank, player_id, player, team, total
+FROM v_top_performers
+WHERE tournament_id = $1 AND stat_type = $2
+ORDER BY total DESC, player
+LIMIT 10;
+\end{lstlisting}
+
+\textbf{CRUD:} Read.
+
+\shot{s9_leaderboards.png}{S9 Leaderboards: top goal scorers of the football league}
+
+\subsection{CRUD coverage}
+Table~\ref{tab:crud} summarises which screen performs which operation on which table. Create, read, update and delete are all demonstrated on \code{venue}, \code{team}, \code{player}, \code{tournament} and \code{match_stat}.
+
+{\small
+\begin{table}[H]\centering
+\caption{CRUD operations per table and screen}\label{tab:crud}
+\begin{tabular}{lL{2.4cm}L{2.4cm}L{3.3cm}L{2.6cm}}
+\toprule
+\textbf{Table} & \textbf{Create} & \textbf{Read} & \textbf{Update} & \textbf{Delete}\\
+\midrule
+venue & S3 & S3, S7 & S3 & S3 \\
+team & S4 & S1, S4, S6 & S4 & S4 \\
+player & S5 & S5, S8 & S5 & S5 \\
+tournament & S6 & S2, S6 & S6 (edit, cancel, complete; first result in S8) & S6 \\
+tournament\_team & S6 (register) & S6, S7 & S7 (seeding), S8 (standings) & S6 (withdraw) \\
+match & S7 (schedule, draw) & S2, S6, S7, S8 & S7 (reschedule, cancel), S8 (result) & -- (locked) \\
+match\_stat & S8 & S8, S9 & S8 & S8 \\
+sport & -- & S1, S4, S6 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+}

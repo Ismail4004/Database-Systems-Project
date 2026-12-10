@@ -1,0 +1,91 @@
+% 5.8-5.9 Stored procedures and views (owner: C)
+\subsection{Stored procedures}\label{sec:procedures}
+Five procedures in \code{sql/03_procedures.sql} implement the main user actions. Each one checks the rules that belong to the action and raises a clear message; any rule that a direct \code{INSERT} or \code{UPDATE} could bypass is also enforced by a constraint or trigger. The application calls them with \code{CALL} and parameters, never by building SQL strings. (The two draw procedures are described in the previous subsection.)
+
+{\small
+\begin{longtable}{L{4.4cm} L{10.6cm}}
+\caption{Stored procedures}\label{tab:procs}\\
+\toprule
+\textbf{Procedure} & \textbf{Purpose and rules}\\
+\midrule\endfirsthead
+\toprule
+\textbf{Procedure} & \textbf{Purpose and rules}\\
+\midrule\endhead
+\code{sp_register_team(t, e)} & Registers an entry. Rejects a different discipline, a tournament that is not upcoming, and a second registration. Registration stays open after fixtures are scheduled, until the first result. \\
+\code{sp_withdraw_team(t, e)} & Withdraws an entry, only before the start and only once its fixtures are cancelled, so no match points to an unregistered entry. \\
+\code{sp_schedule_match(t, venue, home, away, time, court, round)} & Creates a fixture on a court in a round; refuses completed or cancelled tournaments. \code{trg_validate_match} checks the scheduling rules. \\
+\code{sp_record_result(m, home, away, umpire)} & Records the final score and the umpire (Q15). Rejects a level score where the discipline has no draws or the tournament is a knockout. Setting the status to completed fires \code{trg_update_standings}; the first result moves the tournament from upcoming to ongoing. \\
+\code{sp_complete_tournament(t)} & Closes an ongoing tournament, only when no scheduled matches remain. \\
+\bottomrule
+\end{longtable}
+}
+
+The result procedure is the centre of the workflow:
+\begin{lstlisting}
+CREATE PROCEDURE sp_record_result(p_match_id INT, p_home_score INT, p_away_score INT,
+                                  p_umpire VARCHAR(100))
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_tournament_id INT; v_allows_draw BOOLEAN; v_format VARCHAR(12); v_sport VARCHAR(50);
+BEGIN
+    SELECT m.tournament_id, s.allows_draw, t.format, s.name
+      INTO v_tournament_id, v_allows_draw, v_format, v_sport
+    FROM match m
+    JOIN tournament t ON t.tournament_id = m.tournament_id
+    JOIN sport s      ON s.sport_id = t.sport_id
+    WHERE m.match_id = p_match_id AND m.status = 'scheduled';
+
+    IF v_tournament_id IS NULL THEN
+        RAISE EXCEPTION 'Match not found or not in scheduled state';
+    END IF;
+    IF p_home_score = p_away_score AND (NOT v_allows_draw OR v_format = 'knockout') THEN
+        RAISE EXCEPTION 'This % match needs a winner (no draws)', v_sport;
+    END IF;
+
+    UPDATE match
+    SET home_score = p_home_score, away_score = p_away_score,
+        umpire_name = p_umpire,        -- chk_completed_has_result rejects a missing umpire
+        status = 'completed'           -- fires trg_update_standings
+    WHERE match_id = p_match_id;
+
+    UPDATE tournament SET status = 'ongoing'     -- the first result starts the tournament
+    WHERE tournament_id = v_tournament_id AND status = 'upcoming';
+END;
+$$;
+\end{lstlisting}
+
+\subsection{Views}
+Three views in \code{sql/04_views.sql} give the screens ready-made, read-only results.
+
+\paragraph{\texttt{v\_points\_table}.} The standings of every tournament, ranked by points and then wins with the window function \code{RANK() OVER (PARTITION BY tournament_id ...)}. Used by the round-robin points table on S6.
+\begin{lstlisting}
+CREATE VIEW v_points_table AS
+SELECT tt.tournament_id, t.name AS tournament, t.format, tm.team_id, tm.name AS team, tt.seed,
+       tt.played, tt.won, tt.drawn, tt.lost, tt.points,
+       RANK() OVER (PARTITION BY tt.tournament_id
+                    ORDER BY tt.points DESC, tt.won DESC) AS position
+FROM tournament_team tt
+JOIN tournament t ON t.tournament_id = tt.tournament_id
+JOIN team tm      ON tm.team_id = tt.team_id;
+\end{lstlisting}
+
+\paragraph{\texttt{v\_upcoming\_fixtures}.} Scheduled matches that are still in the future, with the tournament, discipline, both entries, venue, court and surface. Filtering on time as well as status means a match whose date has passed without a result never shows as ``upcoming''. Used by the dashboard (S2).
+
+\paragraph{\texttt{v\_top\_performers}.} Each player's total for each statistic in each tournament (\code{SUM(stat_value)} grouped by tournament, stat type and player). The leaderboards (S9) rank it.
+\begin{lstlisting}
+CREATE VIEW v_top_performers AS
+SELECT t.tournament_id, t.name AS tournament, ms.stat_type, p.player_id, p.name AS player,
+       tm.name AS team, SUM(ms.stat_value) AS total
+FROM match_stat ms
+JOIN match m      ON m.match_id = ms.match_id
+JOIN tournament t ON t.tournament_id = m.tournament_id
+JOIN player p     ON p.player_id = ms.player_id
+JOIN team tm      ON tm.team_id = p.team_id
+GROUP BY t.tournament_id, t.name, ms.stat_type, p.player_id, p.name, tm.name;
+\end{lstlisting}
+
+\paragraph{Tournament lifecycle.} Together, the procedures move a tournament through the states in Figure~\ref{fig:lifecycle}.
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\linewidth]{lifecycle.png}
+\caption{Tournament lifecycle and the procedures that drive it}\label{fig:lifecycle}
+\end{figure}

@@ -13,8 +13,8 @@ Five procedures in \code{sql/03_procedures.sql} implement the main user actions.
 \midrule\endhead
 \code{sp_register_team(t, e)} & Registers an entry. Rejects a different discipline, a tournament that is not upcoming, and a second registration. Registration stays open after fixtures are scheduled, until the first result. \\
 \code{sp_withdraw_team(t, e)} & Withdraws an entry, only before the start and only once its fixtures are cancelled, so no match points to an unregistered entry. \\
-\code{sp_schedule_match(t, venue, home, away, time, court, round)} & Creates a fixture on a court in a round; refuses completed or cancelled tournaments. \code{trg_validate_match} checks the scheduling rules. \\
-\code{sp_record_result(m, home, away, umpire)} & Records the final score and the umpire (Q15). Rejects a level score where the discipline has no draws or the tournament is a knockout. Setting the status to completed fires \code{trg_update_standings}; the first result moves the tournament from upcoming to ongoing. \\
+\code{sp_schedule_match(...)} & Takes tournament, venue, home, away, time, court and round, and creates the fixture; refuses completed or cancelled tournaments. \code{trg_validate_match} checks the scheduling rules. \\
+\code{sp_record_result(m, h, a, ump)} & Records the final score and the umpire (Q15). Rejects a level score where the discipline has no draws or the tournament is a knockout. Setting the status to completed fires \code{trg_update_standings}; the first result moves the tournament from upcoming to ongoing. \\
 \code{sp_complete_tournament(t)} & Closes an ongoing tournament, only when no scheduled matches remain. \\
 \bottomrule
 \end{longtable}

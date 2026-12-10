@@ -1,0 +1,87 @@
+  1  PASS  T2a duplicate jersey in one team is rejected
+  2  PASS  T2b two players without a jersey number in one entry
+  3  PASS  T2c jersey number outside 0-99 is rejected
+  4  PASS  T21a prize money above the budget is rejected
+  5  PASS  T21b prize money equal to the budget is accepted
+  6  PASS  T21c end date before start date is rejected
+  7  PASS  T23a delete a venue that has matches
+  8  PASS  T23b delete a player who has statistics
+  9  PASS  T23c delete an entry that has matches
+ 10  PASS  T23d delete a discipline that is in use
+ 11  PASS  T23e delete an unused venue
+ 12  PASS  T24a unknown court surface (Q13)
+ 13  PASS  T24b venue with 0 courts
+ 14  PASS  T24c unknown score unit
+ 15  PASS  T24d match duration over 600 minutes
+ 16  PASS  T24e a draw worth more than a win
+ 17  PASS  T24f contact email without a domain
+ 18  PASS  T24g two entries share a contact email
+ 19  PASS  T24h same entry name twice in one discipline
+ 20  PASS  T24i unknown stat type (B11)
+ 21  PASS  T24j completing a match without an umpire (Q15)
+ 22  PASS  T24k a score on a match that is not completed
+ 23  PASS  T24l two entries with the same seed (Q11)
+ 24  PASS  T24m played <> won + drawn + lost
+ 25  PASS  T24n unknown tournament format
+ 26  PASS  T25a no side's player stats add up to more than its score
+ 27  PASS  T25b past results and future fixtures both exist
+ 28  PASS  T25c every tournament state and both formats are present
+ 29  PASS  T25d singles entries have 1 player and doubles pairs exactly 2
+ 30  PASS  T25e no entry is over its discipline's roster limit
+ 31  PASS  T1a a 3rd player in a doubles pair
+ 32  PASS  T1b a 6th player in a tennis squad (FAST has 5 of 6)
+ 33  PASS  T1c a 6th and a 7th player at once: the 7th is rejected
+ 34  PASS  T1d moving a player into a full pair
+ 35  PASS  T6a fixture with an entry not registered in the tournament
+ 36  PASS  T7a same venue, same court, overlapping time
+ 37  PASS  T7b same time on another court
+ 38  PASS  T7c same court once the first match is over (90 min)
+ 39  PASS  T7d a court the venue does not have
+ 40  PASS  T10a fixture after the tournament end date
+ 41  PASS  T8a same entry twice on one day (Q14)
+ 42  PASS  T8b same entry the next day
+ 43  PASS  T12a an entry twice in the same knockout round
+ 44  PASS  T12b a beaten entry scheduled again (Faraz lost QF1)
+ 45  PASS  T12c the two semi-final winners: the final is rescheduled
+ 46  PASS  T11a a pair that already has a fixture, home and away swapped
+ 47  PASS  T9a another event before the rest period is over
+ 48  PASS  T9b another event after the rest period
+ 49  PASS  T11b a new round-robin pairing
+ 50  PASS  T13a seeding a tournament that has started
+ 51  PASS  T14a a draw for a round-robin tournament
+ 52  PASS  T14b a draw with 3 entries (not 4, 8, 16 ...)
+ 53  PASS  T13b seeds follow the rankings, unranked last
+ 54  PASS  T14c 4 entries give 1v4 and 2v3, side by side on courts 1-2
+ 55  PASS  T14d a second draw for the same tournament
+ 56  PASS  T17a a win updates played, won, lost and points for both entries
+ 57  PASS  T17b a draw gives both entries the draw points
+ 58  PASS  T18a editing a completed match
+ 59  PASS  T18b deleting a completed match
+ 60  PASS  T18c cancelling a completed match
+ 61  PASS  T18d a scheduled match can still be deleted (RETURN OLD, B2)
+ 62  PASS  T19 inserting a match as completed, bypassing the standings
+ 63  PASS  T20a a stat for a player who was not in the match
+ 64  PASS  T20b a stat for a match not yet played
+ 65  PASS  T20c a valid stat on a completed match
+ 66  PASS  T3a a doubles pair into a singles tournament
+ 67  PASS  T3b a singles entry into a singles tournament
+ 68  PASS  T3c registering the same entry twice
+ 69  PASS  T4a registering in an ongoing tournament
+ 70  PASS  T4b registering after a fixture has been scheduled (B1)
+ 71  PASS  T5a withdrawing an entry that has a fixture
+ 72  PASS  T5b withdrawing an entry with no fixtures
+ 73  PASS  T5c withdrawing from a tournament that has started
+ 74  PASS  T5d withdrawing an entry that is not registered
+ 75  PASS  T15a a tennis knockout final ending level
+ 76  PASS  T15b a basketball game ending level
+ 77  PASS  T15c a football round-robin draw
+ 78  PASS  T15d recording a result twice
+ 79  PASS  T16a a result without an umpire
+ 80  PASS  T16b a result with an umpire
+ 81  PASS  T22a completing while fixtures are still scheduled
+ 82  PASS  T22b completing a tournament that has not started
+ 83  PASS  T22c completing after the last result
+ 84  PASS  T22d scheduling keeps a tournament upcoming; the first result makes it ongoing
+ 85  PASS  V1 v_upcoming_fixtures lists only future scheduled matches
+ 86  PASS  V2 v_points_table ranks the T20 Cup winner first
+ 87  PASS  V3 v_top_performers totals runs across matches

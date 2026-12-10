@@ -1,0 +1,179 @@
+% 5.1-5.5 Relational schema, constraints, normalization, sample data (owner: A)
+\section{Database Design and Implementation}
+
+The database is built by \code{sql/01_schema.sql} (tables, constraints, indexes), \code{02_triggers_and_draw.sql} (triggers, seeding and the draw), \code{03_procedures.sql}, \code{04_views.sql} and \code{05_sample_data.sql}. One command, \code{setup.bat} (or \code{setup.sh}), recreates \code{tournament_db} from these files and runs the tests in \code{06_tests.sql}. The same files are combined in \code{sports_management.sql} for submission.
+
+\subsection{Relational schema}
+Primary keys are underlined; an arrow marks a foreign key and the table it references.
+
+{\small
+\begin{itemize}[leftmargin=1em]
+\item \textbf{sport}(\underline{sport\_id}, name, max\_roster, points\_win, points\_draw, points\_loss, allows\_draw, match\_duration\_minutes, score\_unit)
+\item \textbf{venue}(\underline{venue\_id}, name, city, capacity, courts, surface)
+\item \textbf{team}(\underline{team\_id}, sport\_id$\rightarrow$sport, name, city, manager\_name, manager\_email)
+\item \textbf{player}(\underline{player\_id}, team\_id$\rightarrow$team, name, dob, position, jersey\_no, ranking)
+\item \textbf{tournament}(\underline{tournament\_id}, sport\_id$\rightarrow$sport, name, start\_date, end\_date, status, format, sponsorship\_budget, prize\_money)
+\item \textbf{tournament\_team}(\underline{tournament\_id}$\rightarrow$tournament, \underline{team\_id}$\rightarrow$team, played, won, drawn, lost, points, seed)
+\item \textbf{match}(\underline{match\_id}, tournament\_id$\rightarrow$tournament, venue\_id$\rightarrow$venue, court\_no, round\_no, home\_team\_id$\rightarrow$team, away\_team\_id$\rightarrow$team, match\_datetime, home\_score, away\_score, umpire\_name, status)
+\item \textbf{match\_stat}(\underline{match\_id}$\rightarrow$match, \underline{player\_id}$\rightarrow$player, \underline{stat\_type}, stat\_value)
+\end{itemize}
+}
+
+Figure~\ref{fig:erd} doubles as the relational schema diagram: every table, column, type and key is shown.
+
+\subsection{DDL and constraints}
+Two representative tables are shown below; the full DDL is in \code{sql/01_schema.sql}.
+
+\begin{lstlisting}
+CREATE TABLE tournament (
+    tournament_id       SERIAL PRIMARY KEY,
+    sport_id            INT NOT NULL REFERENCES sport(sport_id)
+                            ON UPDATE CASCADE ON DELETE RESTRICT,
+    name                VARCHAR(120)  NOT NULL,
+    start_date          DATE          NOT NULL,
+    end_date            DATE          NOT NULL,
+    status              VARCHAR(15)   NOT NULL DEFAULT 'upcoming'
+                        CHECK (status IN ('upcoming','ongoing','completed','cancelled')),
+    format              VARCHAR(12)   NOT NULL DEFAULT 'round_robin'
+                        CHECK (format IN ('round_robin','knockout')),         -- Q8-Q10
+    sponsorship_budget  NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (sponsorship_budget >= 0),
+    prize_money         NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (prize_money >= 0),
+    CONSTRAINT chk_tournament_dates    CHECK (end_date >= start_date),
+    CONSTRAINT chk_prize_within_budget CHECK (prize_money <= sponsorship_budget),  -- Q4
+    UNIQUE (sport_id, name)
+);
+
+CREATE TABLE match (
+    match_id        SERIAL PRIMARY KEY,
+    tournament_id   INT NOT NULL REFERENCES tournament(tournament_id) ON DELETE CASCADE,
+    venue_id        INT NOT NULL REFERENCES venue(venue_id)           ON DELETE RESTRICT,
+    court_no        INT NOT NULL DEFAULT 1 CHECK (court_no > 0),
+    round_no        INT NOT NULL DEFAULT 1 CHECK (round_no > 0),
+    home_team_id    INT NOT NULL REFERENCES team(team_id)             ON DELETE RESTRICT,
+    away_team_id    INT NOT NULL REFERENCES team(team_id)             ON DELETE RESTRICT,
+    match_datetime  TIMESTAMP NOT NULL,
+    home_score      INT CHECK (home_score >= 0),          -- in sport.score_unit
+    away_score      INT CHECK (away_score >= 0),
+    umpire_name     VARCHAR(100),                         -- Q15
+    status          VARCHAR(15) NOT NULL DEFAULT 'scheduled'
+                    CHECK (status IN ('scheduled','completed','cancelled')),
+    CONSTRAINT chk_two_different_entries CHECK (home_team_id <> away_team_id),
+    CONSTRAINT chk_completed_has_result  CHECK (status <> 'completed'
+        OR (home_score IS NOT NULL AND away_score IS NOT NULL AND umpire_name IS NOT NULL)),
+    CONSTRAINT chk_unplayed_has_no_score CHECK (status = 'completed'
+        OR (home_score IS NULL AND away_score IS NULL))
+);
+\end{lstlisting}
+
+\paragraph{Keys.} Every strong entity has a surrogate \code{SERIAL} primary key, so names can change without breaking references. The associative tables use composite primary keys: \code{(tournament_id, team_id)} makes double registration impossible, and \code{(match_id, player_id, stat_type)} allows one figure per player, stat and match. Natural candidate keys are kept as \code{UNIQUE} constraints.
+
+\paragraph{Foreign keys.} History is protected with \code{ON DELETE RESTRICT}: a venue, entry or player that appears in a match or statistic cannot be deleted. Dependent rows that have no meaning alone use \code{ON DELETE CASCADE} (a player with their entry, a registration with its tournament); the lock trigger still stops a tournament with results from being deleted.
+
+The schema has 37 \code{CHECK} constraints in total. Those that carry business rules:
+
+{\small
+\begin{longtable}{L{6.2cm} L{6.3cm} L{2.2cm}}
+\caption{Constraints and the rules they protect}\label{tab:constraints}\\
+\toprule
+\textbf{Rule} & \textbf{Constraint} & \textbf{Source}\\
+\midrule\endfirsthead
+\toprule
+\textbf{Rule} & \textbf{Constraint} & \textbf{Source}\\
+\midrule\endhead
+Entry names unique within a discipline; one contact per entry & \code{UNIQUE (sport_id, name)}, \code{UNIQUE (manager_email)} & M1 \\
+Jersey numbers unique within an entry but optional (tennis has none) & nullable \code{jersey_no}, \code{UNIQUE (team_id, jersey_no)} & Q8 \\
+Prize money comes out of the sponsorship budget & \code{chk_prize_within_budget} & Q4 \\
+Venues have courts with a known surface & \code{CHECK (courts > 0)}, \code{CHECK (surface IN (...))} & Q4, Q13 \\
+Scores mean goals, runs, points, sets or rubbers & \code{CHECK (score_unit IN (...))} & Q15 \\
+Match length 15 minutes to 10 hours (3 or 5 sets) & \code{CHECK (match_duration_minutes BETWEEN 15 AND 600)} & Q14 \\
+A win is never worth less than a draw, a draw never less than a loss & \code{chk_points_order} & -- \\
+Every result names its umpire & \code{chk_completed_has_result} & Q15 \\
+An unplayed match has no score & \code{chk_unplayed_has_no_score} & -- \\
+Standings add up & \code{chk_played_total}: \code{played = won + drawn + lost} & -- \\
+Seeds unique within a tournament & \code{UNIQUE (tournament_id, seed)} & Q11 \\
+Statistics from a fixed list & \code{CHECK (stat_type IN (...))} & M1 \\
+History cannot be deleted & FK \code{ON DELETE RESTRICT} & -- \\
+\bottomrule
+\end{longtable}
+}
+
+Rules that depend on other rows cannot be \code{CHECK} constraints; they are triggers and procedures (sections~\ref{sec:triggers} and~\ref{sec:procedures}).
+
+\paragraph{Indexes.} PostgreSQL indexes primary keys and \code{UNIQUE} columns automatically, but not foreign keys. Five indexes support the joins and trigger look-ups: \code{idx_match_venue_court_time} on \code{(venue_id, court_no, match_datetime)} for the court-clash check; \code{idx_match_home_team} and \code{idx_match_away_team} for the one-a-day and rest checks; \code{idx_match_tournament} for fixtures and brackets; and \code{idx_player_team} for the roster count.
+
+\subsection{Functional dependencies and normalization}
+
+{\small
+\begin{longtable}{L{2.6cm} L{3.6cm} L{8.8cm}}
+\caption{Candidate keys and functional dependencies}\label{tab:fds}\\
+\toprule
+\textbf{Table} & \textbf{Candidate keys} & \textbf{Non-trivial FDs}\\
+\midrule\endfirsthead
+\toprule
+\textbf{Table} & \textbf{Candidate keys} & \textbf{Non-trivial FDs}\\
+\midrule\endhead
+sport & sport\_id; name & sport\_id $\rightarrow$ every other attribute \\
+venue & venue\_id; (name, city) & venue\_id $\rightarrow$ name, city, capacity, courts, surface \\
+team & team\_id; (sport\_id, name); manager\_email & team\_id $\rightarrow$ sport\_id, name, city, manager\_name, manager\_email \\
+player & player\_id & player\_id $\rightarrow$ team\_id, name, dob, position, jersey\_no, ranking \\
+tournament & tournament\_id; (sport\_id, name) & tournament\_id $\rightarrow$ every other attribute \\
+tournament\_team & (tournament\_id, team\_id) & (tournament\_id, team\_id) $\rightarrow$ played, won, drawn, lost, points, seed; also \{won, drawn, lost\} $\rightarrow$ played (see below) \\
+match & match\_id & match\_id $\rightarrow$ every other attribute \\
+match\_stat & (match\_id, player\_id, stat\_type) & (match\_id, player\_id, stat\_type) $\rightarrow$ stat\_value \\
+\bottomrule
+\end{longtable}
+}
+
+\paragraph{1NF.} Every attribute is atomic. A player's statistics are separate rows in \code{match_stat}, not repeated columns. A tennis score is stored as the number of sets (or rubbers) won, not as a string such as ``6-4 3-6 7-5'', which would not be atomic.
+
+\paragraph{2NF.} Only \code{tournament_team} and \code{match_stat} have composite keys. In \code{tournament_team} the standings and seed describe one entry \emph{in one tournament}, so they depend on the whole key; an entry's name depends only on \code{team_id} and is therefore stored in \code{team}. In \code{match_stat}, \code{stat_value} depends on the match, the player and the stat type together.
+
+\paragraph{3NF and BCNF.} In every FD above the determinant is a candidate key, so there are no transitive dependencies and every table is in BCNF, and therefore in 3NF. Three design choices keep it that way:
+\begin{itemize}
+\item \code{manager_email} is \code{UNIQUE}, which makes it a candidate key. Without that, \code{manager_email -> manager_name} would be a transitive dependency.
+\item A venue's surface belongs to the venue, so it is not repeated in \code{match}; it is joined in when needed.
+\item A sport's rules (points, draws, duration) are stored once in \code{sport} and reached through \code{tournament.sport_id}, not copied into each match.
+\end{itemize}
+
+\paragraph{Intentional, documented redundancy.} \code{tournament_team.played} and \code{points} could be derived from the completed matches. They are stored so that a points table is a simple read rather than an aggregation over every match. The redundancy is controlled three ways: only the AFTER trigger \code{trg_update_standings} writes them, once per match; \code{chk_played_total} keeps them consistent with each other; and a completed match cannot be changed or deleted, so the totals cannot drift.
+
+\subsection{Sample data}
+\code{sql/05_sample_data.sql} loads 6 disciplines, 6 venues, 29 entries, 108 players, 7 tournaments, 28 matches and their statistics. All of it is simulated. Every registration, fixture and result goes through the stored procedures, so loading the data already exercises every trigger. Dates are relative to \code{CURRENT_DATE}, so on any day there are past results, upcoming fixtures and a tournament in each state.
+
+{\small
+\begin{table}[H]\centering
+\caption{Sample tournaments}\label{tab:sample}
+\begin{tabular}{L{6.3cm} L{2.6cm} L{2.4cm} L{3.4cm}}
+\toprule
+\textbf{Tournament} & \textbf{Discipline} & \textbf{Format} & \textbf{State on demo day}\\
+\midrule
+Karachi Premier Football League & Football & round robin & ongoing \\
+Sindh T20 Cup & Cricket & round robin & completed \\
+IBA Inter-Club Basketball Cup & Basketball & round robin & ongoing \\
+IBA Open -- Men's Singles & Tennis Singles & knockout (8) & ongoing, final to play \\
+IBA Doubles Round Robin & Tennis Doubles & round robin & ongoing \\
+Inter-University Tennis Team Championship & Tennis Team & round robin & ongoing \\
+IBA Open -- Women's Singles & Tennis Singles & knockout (4) & upcoming, no draw yet \\
+\bottomrule
+\end{tabular}
+\end{table}
+}
+
+A sample of the data, as it appears in \code{05_sample_data.sql}:
+\begin{lstlisting}
+INSERT INTO sport (name, max_roster, points_win, points_draw, points_loss,
+                   allows_draw, match_duration_minutes, score_unit) VALUES
+('Football',       20, 3, 1, 0, TRUE,  120, 'goals'),
+('Cricket',        15, 2, 1, 0, TRUE,  210, 'runs'),
+('Basketball',     12, 2, 0, 0, FALSE, 120, 'points'),
+('Tennis Singles',  1, 2, 0, 0, FALSE,  90, 'sets'),
+('Tennis Doubles',  2, 2, 0, 0, FALSE,  90, 'sets'),
+('Tennis Team',     6, 2, 0, 0, FALSE, 180, 'rubbers');
+
+-- results go through the procedure, which fires the standings trigger
+CALL sp_record_result(1, 2, 1, 'Khalid Mehmood');   -- Strikers 2-1 Lions
+CALL sp_record_result(7, 165, 142, 'Aleem Dar');    -- Warriors won by 23 runs
+\end{lstlisting}
+
+\subsection{Testing}
+\code{sql/06_tests.sql} runs inside one transaction that is rolled back, so the data is never changed. For every constraint, trigger and procedure it runs at least one action that must be accepted and one that must be rejected, and compares the SQLSTATE error code exactly. A fresh build gives \textbf{87 PASS, 0 FAIL}: 30 checks for constraints and data, 35 for triggers, seeding and the draw, and 22 for procedures and views. The full list is in Appendix~\ref{app:tests}.

@@ -33,7 +33,13 @@ You need **Node.js 18 or newer**. Build the database first (above).
 
 `npm run dev` starts both parts: the Express API on port 3001, and the React client on port 5173, which forwards `/api` calls to the API. Use the switcher in the top right to act as the Admin or as an entry's contact.
 
-**Adding a screen:** put its page in `client/src/pages/` (each one already has a placeholder) and its API routes in your own file, `server/routes/a.js`, `b.js` or `c.js`. Use `api.get/post/put/del` from `client/src/api.js`, and show errors with `<ErrorBox>`. A message raised by a trigger or procedure then appears on screen unchanged.
+All nine screens (S1–S9) are built. Each page is in `client/src/pages/` and its API routes are in the owner's file, `server/routes/a.js`, `b.js` or `c.js`. A message raised by a trigger or procedure appears on screen unchanged, in a red *Rejected by the database* box.
+
+## Report and demo
+
+- **Report:** `report/main.tex`, one file per section in `report/sections/`, images in `report/figures/`. To get the PDF, upload the whole `report/` folder to Overleaf, set `main.tex` as the main document and compile with pdfLaTeX.
+- **Demo video:** `media/demo_video.webm` (2.5 minutes, captioned). It plays in any browser or VLC.
+- **One-file SQL script:** `sports_management.sql` is `sql/01`–`05` combined, for submission. Run it on an empty database. It is generated, so edit the files in `sql/`, not this one.
 
 ## What's where
 
@@ -48,6 +54,9 @@ Owners: **A** Omer Qazi, **B** Junaid Ahmed, **C** Muhammad Ismail.
 | `sql/05_sample_data.sql` | Simulated data for 7 tournaments, with dates relative to today | A |
 | `sql/06_tests.sql` | One section per owner; everything is rolled back afterwards | All |
 | `sql/build.sql` | Runs the files above in order (used by the setup scripts) | — |
+| `sports_management.sql` | `01`–`05` combined into one script, for submission | A |
+| `report/` | Final report in LaTeX: `main.tex`, `sections/` (one file per owner), `figures/` | All |
+| `media/demo_video.webm` | Demo video of the main user flow | B |
 | `server/` | Express API: `db.js` (pool + transaction helper), `index.js` (error handler), `routes/a.js`, `b.js`, `c.js` (one per owner) | B (skeleton), each owner their routes |
 | `client/` | React + Vite + Pico.css: `src/pages/` has one page per screen (S1–S9), plus `api.js`, `ErrorBox`, and the role switcher | B (skeleton), each owner their pages |
 | `docs/SRS.md` | **What** the system must do: FR/NFR list, owners, done boxes | — |

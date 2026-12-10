@@ -41,7 +41,7 @@ CREATE TABLE sport (
                            CHECK (match_duration_minutes BETWEEN 15 AND 600),     -- Q14: 3 or 5 sets
     score_unit             VARCHAR(20)  NOT NULL DEFAULT 'goals'
                            CHECK (score_unit IN ('goals', 'runs', 'points', 'sets', 'rubbers')),  -- Q15
-    CHECK (points_win >= points_draw AND points_draw >= points_loss)              -- winning is never worth less
+    CONSTRAINT chk_points_order CHECK (points_win >= points_draw AND points_draw >= points_loss)              -- winning is never worth less
 );
 
 -- ---------------------------------------------------------------------
@@ -105,8 +105,8 @@ CREATE TABLE tournament (
                         CHECK (format IN ('round_robin', 'knockout')),            -- Q8-Q10
     sponsorship_budget  NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (sponsorship_budget >= 0),  -- Q4
     prize_money         NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (prize_money >= 0),         -- Q4
-    CHECK (end_date >= start_date),
-    CHECK (prize_money <= sponsorship_budget),                                    -- Q4: prizes come out of the budget
+    CONSTRAINT chk_tournament_dates CHECK (end_date >= start_date),
+    CONSTRAINT chk_prize_within_budget CHECK (prize_money <= sponsorship_budget),                                    -- Q4: prizes come out of the budget
     UNIQUE (sport_id, name)
 );
 
@@ -126,7 +126,7 @@ CREATE TABLE tournament_team (
     seed           INT CHECK (seed > 0),                                          -- Q11: set by sp_seed_entries
     PRIMARY KEY (tournament_id, team_id),
     UNIQUE (tournament_id, seed),
-    CHECK (played = won + drawn + lost)
+    CONSTRAINT chk_played_total CHECK (played = won + drawn + lost)
 );
 
 -- ---------------------------------------------------------------------
@@ -148,12 +148,12 @@ CREATE TABLE match (
     umpire_name     VARCHAR(100),                                                 -- Q15
     status          VARCHAR(15)  NOT NULL DEFAULT 'scheduled'
                     CHECK (status IN ('scheduled', 'completed', 'cancelled')),
-    CHECK (home_team_id <> away_team_id),
+    CONSTRAINT chk_two_different_entries CHECK (home_team_id <> away_team_id),
     -- a result is complete only with both scores and the umpire who recorded it (Q15)
-    CHECK (status <> 'completed'
+    CONSTRAINT chk_completed_has_result CHECK (status <> 'completed'
            OR (home_score IS NOT NULL AND away_score IS NOT NULL AND umpire_name IS NOT NULL)),
     -- a match that has not been completed has no score
-    CHECK (status = 'completed' OR (home_score IS NULL AND away_score IS NULL))
+    CONSTRAINT chk_unplayed_has_no_score CHECK (status = 'completed' OR (home_score IS NULL AND away_score IS NULL))
 );
 
 -- ---------------------------------------------------------------------
